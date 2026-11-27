@@ -42,7 +42,19 @@ public final class BookPasteConfigManager {
                     || !document.getAsJsonPrimitive("customBookPages").isBoolean())) {
                 throw new IllegalArgumentException("customBookPages must be a boolean");
             }
-            BookPasteConfig loaded = GSON.fromJson(document, BookPasteConfig.class);
+            JsonObject settings = document;
+            if (strict) {
+                settings = new JsonObject();
+                if (document.has("customBookPages")) settings.add("customBookPages", document.get("customBookPages"));
+                if (document.has("formatMode")) {
+                    try {
+                        PasteFormatMode mode = GSON.fromJson(document.get("formatMode"), PasteFormatMode.class);
+                        if (mode != null) settings.addProperty("formatMode", mode.name());
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+            }
+            BookPasteConfig loaded = GSON.fromJson(settings, BookPasteConfig.class);
             if (loaded == null || loaded.formatMode() == null) {
                 throw new IllegalArgumentException("Invalid BookPaste config");
             }
@@ -60,11 +72,15 @@ public final class BookPasteConfigManager {
                 loaded.setCustomBookPages(loaded.maxPages() != 100);
             }
             if (document.has("lastCustomMaxPages")) {
-                if (!document.get("lastCustomMaxPages").isJsonPrimitive()
-                        || !document.getAsJsonPrimitive("lastCustomMaxPages").isNumber()) {
-                    throw new IllegalArgumentException("lastCustomMaxPages must be a non-negative integer");
+                try {
+                    if (!document.get("lastCustomMaxPages").isJsonPrimitive()
+                            || !document.getAsJsonPrimitive("lastCustomMaxPages").isNumber()) {
+                        throw new IllegalArgumentException("lastCustomMaxPages must be a non-negative integer");
+                    }
+                    loaded.setLastCustomMaxPages(document.get("lastCustomMaxPages").getAsBigDecimal().intValueExact());
+                } catch (RuntimeException exception) {
+                    if (!strict) throw exception;
                 }
-                loaded.setLastCustomMaxPages(document.get("lastCustomMaxPages").getAsBigDecimal().intValueExact());
             }
             config = loaded;
             if (!exists || migrate || legacyToggle || inferToggle) {

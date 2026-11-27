@@ -10,11 +10,6 @@ out/
 
 # Project Specific
 .tools/
-logs/
-run/
-temp/
-build-source-snapshots/
-билды для выкладки/
 
 # Google Drive sync files
 .tmp.driveupload/

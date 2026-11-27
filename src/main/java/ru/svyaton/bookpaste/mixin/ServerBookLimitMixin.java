@@ -34,7 +34,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-//? if >=1.17 && <1.21 {
+//? if >=1.17 && <1.21.5 {
 /*import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;*/
 //?}
@@ -45,6 +45,12 @@ import ru.svyaton.bookpaste.ServerBookSettings;
 abstract class ServerBookLimitMixin {
     //? if >=1.17 && <1.21 {
     /*@ModifyConstant(method = "onBookUpdate", constant = @Constant(longValue = 100L), require = 1, allow = 1)
+    private long bookpaste$filterPageLimit(long original) {
+        return ServerBookSettings.pageLimit();
+    }*/
+    //?}
+    //? if >=1.21 && <1.21.5 {
+    /*@ModifyConstant(method = "onBookUpdate", constant = @Constant(longValue = 100L), require = 0, allow = 1)
     private long bookpaste$filterPageLimit(long original) {
         return ServerBookSettings.pageLimit();
     }*/

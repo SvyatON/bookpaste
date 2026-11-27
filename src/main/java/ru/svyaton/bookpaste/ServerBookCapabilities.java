@@ -1,25 +1,32 @@
 package ru.svyaton.bookpaste;
 
 public final class ServerBookCapabilities {
-    private static volatile Object connection;
-    private static volatile int maxPages = BookPasteBookLimits.MAX_PAGE_COUNT;
+    private static volatile Limit limit;
 
     private ServerBookCapabilities() {
     }
 
     public static void reset() {
-        connection = null;
-        maxPages = BookPasteBookLimits.MAX_PAGE_COUNT;
+        limit = null;
     }
 
     public static void accept(Object source, int protocol, int pages) {
         if (source == null || protocol != 1 || pages < 1) return;
-        maxPages = pages;
-        connection = source;
+        limit = new Limit(source, pages);
     }
 
     public static int pageLimit(Object currentConnection) {
-        return currentConnection != null && currentConnection == connection
-                ? maxPages : BookPasteBookLimits.MAX_PAGE_COUNT;
+        Limit current = limit;
+        return current != null && currentConnection == current.connection ? current.pages : BookPasteBookLimits.MAX_PAGE_COUNT;
+    }
+
+    private static final class Limit {
+        private final Object connection;
+        private final int pages;
+
+        private Limit(Object connection, int pages) {
+            this.connection = connection;
+            this.pages = pages;
+        }
     }
 }

@@ -11,7 +11,7 @@ public final class AtomicConfigFile {
     private AtomicConfigFile() {
     }
 
-    public static void write(Path path, String content) throws IOException {
+    public static synchronized void write(Path path, String content) throws IOException {
         Files.createDirectories(path.getParent());
         Path temporary = Files.createTempFile(path.getParent(), "bookpaste-", ".tmp");
         try {

@@ -13,7 +13,7 @@ import ru.svyaton.bookpaste.ScholarCompat;
 abstract class ScholarFormattedStringEditorMixin {
     @Inject(method = "paste", at = @At("HEAD"), cancellable = true, remap = false)
     private void bookpaste$handleScholarPaste(boolean keepFormatting, CallbackInfo ci) {
-        if (ScholarCompat.handlePaste()) {
+        if (ScholarCompat.handlePaste(this)) {
             ci.cancel();
         }
     }

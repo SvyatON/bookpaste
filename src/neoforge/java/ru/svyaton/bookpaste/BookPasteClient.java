@@ -6,6 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.fml.ModList;
 import net.minecraft.client.Minecraft;
@@ -41,9 +42,18 @@ public final class BookPasteClient {
         @SubscribeEvent
         public static void tick(ClientTickEvent.Post event) {
             Minecraft client = Minecraft.getInstance();
+            PasteUndo.retainFor(client.screen);
             BookPasteNetworkingClient.tick(client);
             BookPasteHotkeys.tick(client);
-            ScribbleCompat.tick(client);
+        }
+
+        @SubscribeEvent
+        public static void pasteIntoScribble(ScreenEvent.KeyPressed.Pre event) {
+            if ((PasteUndo.isShortcut(event.getKeyCode(), event.getModifiers()) && PasteUndo.undo(event.getScreen()))
+                    || (BookPasteInputUtil.isPasteShortcut(event.getKeyCode(), event.getModifiers())
+                    && ScribbleCompat.isScribbleScreen(event.getScreen()) && ScribbleCompat.handlePaste())) {
+                event.setCanceled(true);
+            }
         }
     }
 }

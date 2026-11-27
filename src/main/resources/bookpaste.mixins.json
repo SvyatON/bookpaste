@@ -13,7 +13,6 @@
     "BookEditScreenModernMixin",
     "AbstractSignEditScreenKeyInputMixin",
     "EditBoxMixin",
-    "ScribbleRichEditBoxMixin",
     "ScribbleBookPageLimitMixin",
     "ScholarFormattedStringEditorMixin",
     "ScholarBookPageLimitMixin",

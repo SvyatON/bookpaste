@@ -4,7 +4,7 @@
 
 Paste long texts into Minecraft books and signs with automatic formatting and page splitting.
 
-**Fabric / NeoForge | Version 2.2 | By SvyatON**
+**Fabric / NeoForge | Version 2.3 | By SvyatON**
 
 [Download on Modrinth](https://modrinth.com/mod/bookpaste) | [Download on CurseForge](https://www.curseforge.com/minecraft/mc-mods/bookpaste)
 
@@ -14,7 +14,7 @@ Paste long texts into Minecraft books and signs with automatic formatting and pa
 
 - Automatic page splitting for books and word wrapping for signs.
 - Smart wrapping or whole-paragraph formatting.
-- Unfinished text stays in your clipboard when there is no more space.
+- A complete paste leaves the clipboard as it was. A partial paste leaves the remainder. Undo restores the original clipboard text if it still contains that remainder.
 - Custom page limits for singleplayer and servers.
 - Notifications above the hotbar, Scribble and Scholar adapters, and 9 languages.
 
@@ -22,7 +22,7 @@ Paste long texts into Minecraft books and signs with automatic formatting and pa
 
 For **Fabric**, install Fabric API and add Mod Menu to access the settings. For **NeoForge**, no additional dependency is needed; open the settings from the Mods screen. Use the BookPaste JAR matching your loader and Minecraft version.
 
-Open a writable book or sign and press **Ctrl+V**. Press **F8** to switch formatting modes; the hotkey is configurable.
+Open a writable book or sign and press **Ctrl+V**. Press **Ctrl+Z** (**Cmd+Z** on macOS) to undo the last BookPaste insertion in that editor. Press **F8** to switch formatting modes; the hotkey is configurable.
 
 ## Minecraft versions
 
@@ -35,7 +35,7 @@ Choose the matching range when downloading. One JAR covers the whole listed rang
 | 1.18 | 1.18-1.18.1, 1.18.2 |
 | 1.19 | 1.19-1.19.2, 1.19.3, 1.19.4 |
 | 1.20 | 1.20-1.20.1, 1.20.2-1.20.4, 1.20.5-1.20.6 |
-| 1.21 | 1.21-1.21.4, 1.21.5-1.21.8, 1.21.9-1.21.10, 1.21.11 |
+| 1.21 | 1.21-1.21.4, 1.21.5, 1.21.6-1.21.8, 1.21.9-1.21.10, 1.21.11 |
 | 26.1 | 26.1-26.1.2 |
 | 26.2 | 26.2 |
 | 26.3 | 26.3 |

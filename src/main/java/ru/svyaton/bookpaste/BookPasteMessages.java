@@ -22,6 +22,21 @@ public final class BookPasteMessages {
     private BookPasteMessages() {
     }
 
+    public static boolean checkBookPageLimit(int pages) {
+        int limit = BookPasteBookLimits.pageLimit();
+        if (pages <= limit) {
+            return true;
+        }
+        //? if >=26.1 {
+        /*show(Minecraft.getInstance(), Component.translatable("text.bookpaste.limit.changed", limit));*/
+        //?} else if >=1.19 {
+        show(MinecraftClient.getInstance(), Text.translatable("text.bookpaste.limit.changed", limit));
+        //?} else {
+        /*show(MinecraftClient.getInstance(), new net.minecraft.text.TranslatableText("text.bookpaste.limit.changed", limit));*/
+        //?}
+        return false;
+    }
+
     //? if >=26.1 {
     /*public static void show(Minecraft client, Component message) {
         if (client == null || client.player == null) {

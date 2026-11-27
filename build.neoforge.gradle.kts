@@ -27,7 +27,8 @@ sourceSets.main {
         include(
             "**/AtomicConfigFile.java", "**/BookPasteConfig.java", "**/BookPasteConfigLayout.java",
             "**/BookPasteScreenHandler.java", "**/PasteFormatMode.java", "**/ScholarPageAccess.java",
-            "**/ScribblePageAccess.java", "**/ServerBookCapabilities.java"
+            "**/ScribblePageAccess.java", "**/ServerBookCapabilities.java", "**/PasteUndo.java",
+            "**/CursorPaste.java", "**/EditorSelection.java"
         )
     })
     resources.setSrcDirs(listOf(rootProject.file("src/main/resources")))

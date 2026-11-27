@@ -4,6 +4,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 public final class ScribblePageAccess {
     private ScribblePageAccess() {
@@ -44,13 +45,13 @@ public final class ScribblePageAccess {
         return result;
     }
 
-    public static int focusedPage(Object screen) throws ReflectiveOperationException {
+    public static int focusedPage(Object screen, Predicate<Object> isFocused) throws ReflectiveOperationException {
         int current = (int) field(screen.getClass(), "currentPage").get(screen);
         Object value = field(screen.getClass(), "textAreas").get(screen);
         if (value instanceof List<?>) {
             List<?> areas = (List<?>) value;
             for (int i = 0; i < areas.size(); i++) {
-                if (Boolean.TRUE.equals(invoke(areas.get(i), "isFocused"))) return current + i;
+                if (isFocused.test(areas.get(i))) return current + i;
             }
         }
         return current;

@@ -9,14 +9,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 *///?}
-//? if >=1.21.10 {
+//? if >=1.21.9 {
 //? if <26.1 {
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.input.KeyInput;
 //?}
 //?}
-//? if <1.21.10 {
+//? if <1.21.9 {
 /*import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.widget.TextFieldWidget;*/
 //?}
@@ -28,7 +28,7 @@ import ru.svyaton.bookpaste.BookPasteScreenHandler;
 abstract class EditBoxMixin {
     @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handleBookPaste(KeyEvent input, CallbackInfoReturnable<Boolean> cir) {
-        if (!input.isPaste()) {
+        if (!BookPasteInputUtil.isPasteShortcut(input)) {
             return;
         }
 
@@ -45,7 +45,7 @@ abstract class EditBoxMixin {
 abstract class EditBoxMixin {
     @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handleBookPaste(KeyEvent input, CallbackInfoReturnable<Boolean> cir) {
-        if (!input.isPaste()) {
+        if (!BookPasteInputUtil.isPasteShortcut(input)) {
             return;
         }
 
@@ -57,13 +57,13 @@ abstract class EditBoxMixin {
 }*/
 //?}
 //?}
-//? if >=1.21.10 {
+//? if >=1.21.9 {
 //? if <26.1 {
 @Mixin(TextFieldWidget.class)
 abstract class EditBoxMixin {
     @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyInput;)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handleBookPaste(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
-        if (!input.isPaste()) {
+        if (!BookPasteInputUtil.isPasteShortcut(input)) {
             return;
         }
 
@@ -75,13 +75,13 @@ abstract class EditBoxMixin {
 }
 //?}
 //?}
-//? if <1.21.10 {
+//? if <1.21.9 {
 /*@Mixin(TextFieldWidget.class)
 abstract class EditBoxMixin {
     @Inject(method = "keyPressed(III)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handleBookPaste(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (BookPasteInputUtil.isPasteShortcutPressed(client) && client.currentScreen instanceof BookPasteScreenHandler) {
+        if (BookPasteInputUtil.isPasteShortcut(keyCode, modifiers) && client.currentScreen instanceof BookPasteScreenHandler) {
             if (((BookPasteScreenHandler) client.currentScreen).bookpaste$handleLargePaste()) {
                 cir.setReturnValue(true);
             }

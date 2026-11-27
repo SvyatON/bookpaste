@@ -37,7 +37,7 @@ public final class ScholarCompat {
         return isScholarScreen(screen.getClass()) ? BookPasteBookLimits.pageLimit() : original;
     }
     //? if >=26.2 {
-    /*public static boolean handlePaste() {
+    /*public static boolean handlePaste(Object editor) {
         Minecraft client = Minecraft.getInstance();
         if (!(client.gui.screen() instanceof Screen)) {
             return false;
@@ -53,6 +53,7 @@ public final class ScholarCompat {
             return false;
         }
 
+        boolean committed = false;
         try {
             Object focused = screen.getFocused();
             Object leftTextBox = getFieldValue(screen, "leftPageTextBox");
@@ -69,6 +70,10 @@ public final class ScholarCompat {
 
             @SuppressWarnings("unchecked")
             List<String> pages = new java.util.ArrayList<>((List<String>)getFieldValue(screen, "pages"));
+            if (!BookPasteMessages.checkBookPageLimit(pages.size())) {
+                return true;
+            }
+            List<String> before = new java.util.ArrayList<>(pages);
             int currentSpread = (int)getFieldValue(screen, "currentSpread");
             int startPageIndex = currentSpread * 2 + sideOffset;
 
@@ -76,60 +81,41 @@ public final class ScholarCompat {
                 pages.add("");
             }
 
-            String remaining = PasteHelper.normalizeClipboard(clipboard);
-            int pagesUsed = 0;
-            boolean changed = false;
-            int lastTouchedPage = startPageIndex;
-
-            int pageLimit = BookPasteBookLimits.pageLimit();
-            for (int pageIndex = startPageIndex; pageIndex < pageLimit; pageIndex++) {
-                while (pages.size() <= pageIndex) {
-                    pages.add("");
+            EditorSelection selection = EditorSelection.scholar(editor);
+            int caret = selection.bookpaste$cursor();
+            int anchor = selection.bookpaste$anchor();
+            int emptyAfter = CursorPaste.emptyPagesAfter(pages, startPageIndex);
+            int slots = BookPasteBookLimits.pageLimit() - (pages.size() - 1 - emptyAfter);
+            CursorPaste.Result result = CursorPaste.insertFormatted(pages.get(startPageIndex), caret, anchor,
+                    PasteHelper.normalizeClipboard(clipboard), slots, candidate -> fitsOnPage(candidate, client));
+            String remaining = result.used == 0 ? clipboard : result.remaining;
+            if (result.used > 0) {
+                CursorPaste.replacePage(pages, startPageIndex, emptyAfter, result.parts);
+                int target = startPageIndex + result.cursorPart;
+                if (!before.equals(pages)) {
+                    ScholarPageAccess.replacePages(screen, pages, target / 2);
                 }
-
-                String base = pages.get(pageIndex);
-                PasteHelper.PageSlice slice = PasteHelper.buildPage(base, remaining, candidate -> fitsOnPage(candidate, client),
-                        pageIndex == pageLimit - 1);
-                String nextRemaining = slice.remainingText();
-                boolean consumed = !nextRemaining.equals(remaining);
-                if (consumed && !nextRemaining.isEmpty()) {
-                    nextRemaining = PasteHelper.continueFormatting(slice.pageText(), nextRemaining);
-                    consumed = !nextRemaining.equals(remaining);
-                }
-                if (!consumed && base.isEmpty()) {
-                    break;
-                }
-
-                if (!slice.pageText().equals(base)) {
-                    pages.set(pageIndex, slice.pageText());
-                    changed = true;
-                }
-
-                if (consumed) {
-                    pagesUsed++;
-                    lastTouchedPage = pageIndex;
-                }
-
-                remaining = nextRemaining;
-                if (remaining.isEmpty()) {
-                    break;
-                }
+                committed = true;
+                Object destination = target % 2 == 0 ? leftTextBox : rightTextBox;
+                int offset = CursorPaste.visibleOffset(result.parts.get(result.cursorPart), result.offset);
+                EditorSelection.move(() -> {
+                    Object nextEditor = destination.getClass().getMethod("getEditor").invoke(destination);
+                    return EditorSelection.scholar(nextEditor);
+                }, offset, offset);
+                List<?> after = new java.util.ArrayList<>((List<?>)getFieldValue(screen, "pages"));
+                PasteUndo.completePaste(screen, clipboard, remaining, client.keyboardHandler::getClipboard,
+                        client.keyboardHandler::setClipboard, () -> {
+                    if (before.size() > BookPasteBookLimits.pageLimit() || !after.equals(getFieldValue(screen, "pages"))) return false;
+                    ScholarPageAccess.replacePages(screen, before, currentSpread);
+                    EditorSelection.move(() -> EditorSelection.scholar(editor), caret, anchor);
+                    return true;
+                });
             }
-
-            if (!changed) {
-                client.keyboardHandler.setClipboard(remaining);
-                sendStatus(client, pagesUsed, remaining);
-                return true;
-            }
-
-            ScholarPageAccess.replacePages(screen, pages, lastTouchedPage / 2);
-
-            client.keyboardHandler.setClipboard(remaining);
-            sendStatus(client, pagesUsed, remaining);
+            sendStatus(client, result.used, remaining);
             return true;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             java.util.logging.Logger.getLogger("BookPaste").log(java.util.logging.Level.WARNING, "Could not paste into Scholar", exception);
-            return false;
+            return committed;
         }
     }
 
@@ -166,7 +152,7 @@ public final class ScholarCompat {
     //?}
     //? if >=26.1 {
 //? if <26.2 {
-    /*public static boolean handlePaste() {
+    /*public static boolean handlePaste(Object editor) {
         Minecraft client = Minecraft.getInstance();
         if (!(client.screen instanceof Screen)) {
             return false;
@@ -182,6 +168,7 @@ public final class ScholarCompat {
             return false;
         }
 
+        boolean committed = false;
         try {
             Object focused = screen.getFocused();
             Object leftTextBox = getFieldValue(screen, "leftPageTextBox");
@@ -198,6 +185,10 @@ public final class ScholarCompat {
 
             @SuppressWarnings("unchecked")
             List<String> pages = new java.util.ArrayList<>((List<String>)getFieldValue(screen, "pages"));
+            if (!BookPasteMessages.checkBookPageLimit(pages.size())) {
+                return true;
+            }
+            List<String> before = new java.util.ArrayList<>(pages);
             int currentSpread = (int)getFieldValue(screen, "currentSpread");
             int startPageIndex = currentSpread * 2 + sideOffset;
 
@@ -205,60 +196,41 @@ public final class ScholarCompat {
                 pages.add("");
             }
 
-            String remaining = PasteHelper.normalizeClipboard(clipboard);
-            int pagesUsed = 0;
-            boolean changed = false;
-            int lastTouchedPage = startPageIndex;
-
-            int pageLimit = BookPasteBookLimits.pageLimit();
-            for (int pageIndex = startPageIndex; pageIndex < pageLimit; pageIndex++) {
-                while (pages.size() <= pageIndex) {
-                    pages.add("");
+            EditorSelection selection = EditorSelection.scholar(editor);
+            int caret = selection.bookpaste$cursor();
+            int anchor = selection.bookpaste$anchor();
+            int emptyAfter = CursorPaste.emptyPagesAfter(pages, startPageIndex);
+            int slots = BookPasteBookLimits.pageLimit() - (pages.size() - 1 - emptyAfter);
+            CursorPaste.Result result = CursorPaste.insertFormatted(pages.get(startPageIndex), caret, anchor,
+                    PasteHelper.normalizeClipboard(clipboard), slots, candidate -> fitsOnPage(candidate, client));
+            String remaining = result.used == 0 ? clipboard : result.remaining;
+            if (result.used > 0) {
+                CursorPaste.replacePage(pages, startPageIndex, emptyAfter, result.parts);
+                int target = startPageIndex + result.cursorPart;
+                if (!before.equals(pages)) {
+                    ScholarPageAccess.replacePages(screen, pages, target / 2);
                 }
-
-                String base = pages.get(pageIndex);
-                PasteHelper.PageSlice slice = PasteHelper.buildPage(base, remaining, candidate -> fitsOnPage(candidate, client),
-                        pageIndex == pageLimit - 1);
-                String nextRemaining = slice.remainingText();
-                boolean consumed = !nextRemaining.equals(remaining);
-                if (consumed && !nextRemaining.isEmpty()) {
-                    nextRemaining = PasteHelper.continueFormatting(slice.pageText(), nextRemaining);
-                    consumed = !nextRemaining.equals(remaining);
-                }
-                if (!consumed && base.isEmpty()) {
-                    break;
-                }
-
-                if (!slice.pageText().equals(base)) {
-                    pages.set(pageIndex, slice.pageText());
-                    changed = true;
-                }
-
-                if (consumed) {
-                    pagesUsed++;
-                    lastTouchedPage = pageIndex;
-                }
-
-                remaining = nextRemaining;
-                if (remaining.isEmpty()) {
-                    break;
-                }
+                committed = true;
+                Object destination = target % 2 == 0 ? leftTextBox : rightTextBox;
+                int offset = CursorPaste.visibleOffset(result.parts.get(result.cursorPart), result.offset);
+                EditorSelection.move(() -> {
+                    Object nextEditor = destination.getClass().getMethod("getEditor").invoke(destination);
+                    return EditorSelection.scholar(nextEditor);
+                }, offset, offset);
+                List<?> after = new java.util.ArrayList<>((List<?>)getFieldValue(screen, "pages"));
+                PasteUndo.completePaste(screen, clipboard, remaining, client.keyboardHandler::getClipboard,
+                        client.keyboardHandler::setClipboard, () -> {
+                    if (before.size() > BookPasteBookLimits.pageLimit() || !after.equals(getFieldValue(screen, "pages"))) return false;
+                    ScholarPageAccess.replacePages(screen, before, currentSpread);
+                    EditorSelection.move(() -> EditorSelection.scholar(editor), caret, anchor);
+                    return true;
+                });
             }
-
-            if (!changed) {
-                client.keyboardHandler.setClipboard(remaining);
-                sendStatus(client, pagesUsed, remaining);
-                return true;
-            }
-
-            ScholarPageAccess.replacePages(screen, pages, lastTouchedPage / 2);
-
-            client.keyboardHandler.setClipboard(remaining);
-            sendStatus(client, pagesUsed, remaining);
+            sendStatus(client, result.used, remaining);
             return true;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             java.util.logging.Logger.getLogger("BookPaste").log(java.util.logging.Level.WARNING, "Could not paste into Scholar", exception);
-            return false;
+            return committed;
         }
     }
 
@@ -295,7 +267,7 @@ public final class ScholarCompat {
     //?}
     //?}
     //? if <26.1 {
-    public static boolean handlePaste() {
+    public static boolean handlePaste(Object editor) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!(client.currentScreen instanceof Screen)) {
             return false;
@@ -311,6 +283,7 @@ public final class ScholarCompat {
             return false;
         }
 
+        boolean committed = false;
         try {
             Object focused = screen.getFocused();
             Object leftTextBox = getFieldValue(screen, "leftPageTextBox");
@@ -327,6 +300,10 @@ public final class ScholarCompat {
 
             @SuppressWarnings("unchecked")
             List<String> pages = new java.util.ArrayList<>((List<String>)getFieldValue(screen, "pages"));
+            if (!BookPasteMessages.checkBookPageLimit(pages.size())) {
+                return true;
+            }
+            List<String> before = new java.util.ArrayList<>(pages);
             int currentSpread = (int)getFieldValue(screen, "currentSpread");
             int startPageIndex = currentSpread * 2 + sideOffset;
 
@@ -334,60 +311,41 @@ public final class ScholarCompat {
                 pages.add("");
             }
 
-            String remaining = PasteHelper.normalizeClipboard(clipboard);
-            int pagesUsed = 0;
-            boolean changed = false;
-            int lastTouchedPage = startPageIndex;
-
-            int pageLimit = BookPasteBookLimits.pageLimit();
-            for (int pageIndex = startPageIndex; pageIndex < pageLimit; pageIndex++) {
-                while (pages.size() <= pageIndex) {
-                    pages.add("");
+            EditorSelection selection = EditorSelection.scholar(editor);
+            int caret = selection.bookpaste$cursor();
+            int anchor = selection.bookpaste$anchor();
+            int emptyAfter = CursorPaste.emptyPagesAfter(pages, startPageIndex);
+            int slots = BookPasteBookLimits.pageLimit() - (pages.size() - 1 - emptyAfter);
+            CursorPaste.Result result = CursorPaste.insertFormatted(pages.get(startPageIndex), caret, anchor,
+                    PasteHelper.normalizeClipboard(clipboard), slots, candidate -> fitsOnPage(candidate, client));
+            String remaining = result.used == 0 ? clipboard : result.remaining;
+            if (result.used > 0) {
+                CursorPaste.replacePage(pages, startPageIndex, emptyAfter, result.parts);
+                int target = startPageIndex + result.cursorPart;
+                if (!before.equals(pages)) {
+                    ScholarPageAccess.replacePages(screen, pages, target / 2);
                 }
-
-                String base = pages.get(pageIndex);
-                PasteHelper.PageSlice slice = PasteHelper.buildPage(base, remaining, candidate -> fitsOnPage(candidate, client),
-                        pageIndex == pageLimit - 1);
-                String nextRemaining = slice.remainingText();
-                boolean consumed = !nextRemaining.equals(remaining);
-                if (consumed && !nextRemaining.isEmpty()) {
-                    nextRemaining = PasteHelper.continueFormatting(slice.pageText(), nextRemaining);
-                    consumed = !nextRemaining.equals(remaining);
-                }
-                if (!consumed && base.isEmpty()) {
-                    break;
-                }
-
-                if (!slice.pageText().equals(base)) {
-                    pages.set(pageIndex, slice.pageText());
-                    changed = true;
-                }
-
-                if (consumed) {
-                    pagesUsed++;
-                    lastTouchedPage = pageIndex;
-                }
-
-                remaining = nextRemaining;
-                if (remaining.isEmpty()) {
-                    break;
-                }
+                committed = true;
+                Object destination = target % 2 == 0 ? leftTextBox : rightTextBox;
+                int offset = CursorPaste.visibleOffset(result.parts.get(result.cursorPart), result.offset);
+                EditorSelection.move(() -> {
+                    Object nextEditor = destination.getClass().getMethod("getEditor").invoke(destination);
+                    return EditorSelection.scholar(nextEditor);
+                }, offset, offset);
+                List<?> after = new java.util.ArrayList<>((List<?>)getFieldValue(screen, "pages"));
+                PasteUndo.completePaste(screen, clipboard, remaining, client.keyboard::getClipboard,
+                        client.keyboard::setClipboard, () -> {
+                    if (before.size() > BookPasteBookLimits.pageLimit() || !after.equals(getFieldValue(screen, "pages"))) return false;
+                    ScholarPageAccess.replacePages(screen, before, currentSpread);
+                    EditorSelection.move(() -> EditorSelection.scholar(editor), caret, anchor);
+                    return true;
+                });
             }
-
-            if (!changed) {
-                client.keyboard.setClipboard(remaining);
-                sendStatus(client, pagesUsed, remaining);
-                return true;
-            }
-
-            ScholarPageAccess.replacePages(screen, pages, lastTouchedPage / 2);
-
-            client.keyboard.setClipboard(remaining);
-            sendStatus(client, pagesUsed, remaining);
+            sendStatus(client, result.used, remaining);
             return true;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             java.util.logging.Logger.getLogger("BookPaste").log(java.util.logging.Level.WARNING, "Could not paste into Scholar", exception);
-            return false;
+            return committed;
         }
     }
 
@@ -450,7 +408,7 @@ public final class ScholarCompat {
     //?}
     //?}
 
-    private static boolean isScholarScreen(Class<?> type) {
+    static boolean isScholarScreen(Class<?> type) {
         Class<?> current = type;
         while (current != null) {
             if (SCHOLAR_SCREEN.equals(current.getName())) {

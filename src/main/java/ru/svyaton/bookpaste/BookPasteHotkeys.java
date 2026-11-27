@@ -85,6 +85,7 @@ public final class BookPasteHotkeys {
     public static void initialize() {
         //? if >=26.2 {
         /*ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            PasteUndo.retainFor(client.gui.screen());
             if (shouldIgnoreHotkey(client.gui.screen())) {
                 while (TOGGLE_FORMAT_MODE.consumeClick()) {
                 }
@@ -99,6 +100,7 @@ public final class BookPasteHotkeys {
         //? if >=26.1 {
         //? if <26.2 {
         /*ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            PasteUndo.retainFor(client.screen);
             if (shouldIgnoreHotkey(client.screen)) {
                 while (TOGGLE_FORMAT_MODE.consumeClick()) {
                 }
@@ -113,6 +115,7 @@ public final class BookPasteHotkeys {
         //?}
         //? if <26.1 {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            PasteUndo.retainFor(client.currentScreen);
             if (shouldIgnoreHotkey(client.currentScreen)) {
                 while (TOGGLE_FORMAT_MODE.wasPressed()) {
                 }

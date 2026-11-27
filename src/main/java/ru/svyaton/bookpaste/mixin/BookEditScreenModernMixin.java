@@ -2,7 +2,10 @@ package ru.svyaton.bookpaste.mixin;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -17,7 +20,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;*/
 //?}
-//? if >=1.21.10 {
+//? if >=1.21.9 {
 //? if <26.1 {
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.BookEditScreen;
@@ -27,8 +30,8 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 //?}
 //?}
-//? if >=1.21.8 {
-//? if <1.21.10 {
+//? if >=1.21.6 {
+//? if <1.21.9 {
 /*import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.BookEditScreen;
 import net.minecraft.client.gui.widget.EditBoxWidget;
@@ -37,7 +40,7 @@ import net.minecraft.text.Text;*/
 //?}
 //?}
 //? if >=1.19 {
-//? if <1.21.8 {
+//? if <1.21.6 {
 /*import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.BookEditScreen;
 import net.minecraft.entity.player.PlayerEntity;
@@ -51,11 +54,19 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.text.LiteralText;*/
 //?}
+//? if <1.21.6 {
+/*import net.minecraft.client.util.SelectionManager;*/
+//?}
 import ru.svyaton.bookpaste.BookPasteBookEditAccess;
 import ru.svyaton.bookpaste.BookPasteInputUtil;
 import ru.svyaton.bookpaste.BookPasteMessages;
 import ru.svyaton.bookpaste.BookPasteScreenHandler;
 import ru.svyaton.bookpaste.PasteHelper;
+import ru.svyaton.bookpaste.PasteUndo;
+import ru.svyaton.bookpaste.EditorSelection;
+import ru.svyaton.bookpaste.CursorPaste;
+import ru.svyaton.bookpaste.FabricEditorSelection;
+import ru.svyaton.bookpaste.BookPasteBookLimits;
 
 @Mixin(BookEditScreen.class)
 abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, BookPasteBookEditAccess {
@@ -71,6 +82,14 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     @Shadow
     private List<String> pages;
 
+    //? if <1.16.2 {
+    /*@Shadow @Final
+    private SelectionManager field_24269;*/
+    //?} else if <1.21.6 {
+    /*@Shadow @Final
+    private SelectionManager currentPageSelectionManager;*/
+    //?}
+
     //? if >=26.1 {
     /*@Shadow
     private Player owner;
@@ -78,7 +97,7 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     @Shadow
     private MultiLineEditBox page;*/
     //?}
-    //? if >=1.21.10 {
+    //? if >=1.21.9 {
     //? if <26.1 {
     @Shadow
     private PlayerEntity player;
@@ -100,8 +119,8 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     private void saveChanges() {
     }*/
     //?}
-    //? if >=1.21.8 && <26.1 {
-    //? if <1.21.10 {
+    //? if >=1.21.6 && <26.1 {
+    //? if <1.21.9 {
     /*@Shadow
     private PlayerEntity player;
 
@@ -109,12 +128,15 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     private EditBoxWidget editBox;*/
     //?}
     //?}
-    //? if <1.21.8 {
+    //? if <1.21.6 {
     /*@Shadow
     private PlayerEntity player;
 
     @Shadow
     private boolean dirty;
+
+    @Shadow
+    private boolean signing;
 
     @Shadow
     private String getCurrentPageContent() {
@@ -126,6 +148,10 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     }
 
     @Shadow
+    private void invalidatePageContent() {
+    }
+
+    @Shadow
     private void updateButtons() {
     }
 
@@ -134,7 +160,27 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     }*/
     //?}
 
-    //? if >=1.21.8 && <26.1 {
+    //? if <1.16.2 {
+    /*@Shadow
+    private void method_27872() {
+    }
+
+    @Unique
+    private void bookpaste$refreshLegacyPage() {
+        this.method_27872();
+    }*/
+    //?} else if <1.21.6 {
+    /*@Shadow
+    private void changePage() {
+    }
+
+    @Unique
+    private void bookpaste$refreshLegacyPage() {
+        this.changePage();
+    }*/
+    //?}
+
+    //? if >=1.21.6 && <26.1 {
     @Shadow
     private void updatePage() {
     }
@@ -151,25 +197,38 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     //? if >=26.1 {
     /*@Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handlePaste(KeyEvent input, CallbackInfoReturnable<Boolean> cir) {
-        if (BookPasteInputUtil.isPasteShortcutPressed(Minecraft.getInstance()) && bookpaste$handleLargePaste()) {
+        if ((PasteUndo.isShortcut(input.key(), input.modifiers()) && PasteUndo.undo(this))
+                || (BookPasteInputUtil.isPasteShortcut(input) && bookpaste$handleLargePaste())) {
             cir.setReturnValue(true);
         }
     }*/
     //?}
-    //? if >=1.21.10 {
+    //? if >=1.21.9 {
     //? if <26.1 {
     @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyInput;)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handlePaste(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
-        if (BookPasteInputUtil.isPasteShortcutPressed(MinecraftClient.getInstance()) && bookpaste$handleLargePaste()) {
+        if ((PasteUndo.isShortcut(input.key(), input.modifiers()) && PasteUndo.undo(this))
+                || (BookPasteInputUtil.isPasteShortcut(input) && bookpaste$handleLargePaste())) {
             cir.setReturnValue(true);
         }
     }
     //?}
     //?}
-    //? if <1.21.10 {
+    //? if <1.21.6 {
     /*@Inject(method = "keyPressed(III)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handlePaste(int keyCode, int scancode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
-        if (BookPasteInputUtil.isPasteShortcutPressed(MinecraftClient.getInstance()) && bookpaste$handleLargePaste()) {
+        if (!this.signing && ((PasteUndo.isShortcut(keyCode, modifiers) && PasteUndo.undo(this))
+                || (BookPasteInputUtil.isPasteShortcut(keyCode, modifiers) && bookpaste$handleLargePaste()))) {
+            cir.setReturnValue(true);
+        }
+    }*/
+    //?}
+
+    //? if >=1.21.6 && <1.21.9 {
+    /*@Inject(method = "keyPressed(III)Z", at = @At("HEAD"), cancellable = true)
+    private void bookpaste$handlePaste(int keyCode, int scancode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
+        if ((PasteUndo.isShortcut(keyCode, modifiers) && PasteUndo.undo(this))
+                || (BookPasteInputUtil.isPasteShortcut(keyCode, modifiers) && bookpaste$handleLargePaste())) {
             cir.setReturnValue(true);
         }
     }*/
@@ -177,6 +236,9 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
 
     @Override
     public boolean bookpaste$handleLargePaste() {
+        if (!BookPasteMessages.checkBookPageLimit(this.pages.size())) {
+            return true;
+        }
         if (ru.svyaton.bookpaste.ScribbleCompat.handlePaste()) return true;
         //? if >=26.1 {
         /*Minecraft client = Minecraft.getInstance();
@@ -189,100 +251,93 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
             return false;
         }
 
-        String normalizedClipboard = PasteHelper.normalizeClipboard(clipboard);
-        PasteResult result = bookpaste$fillBook(normalizedClipboard, client);
+        //? if >=26.1 {
+        /*PasteResult result = bookpaste$fillBook(clipboard, client.keyboardHandler::getClipboard, client.keyboardHandler::setClipboard);*/
+        //?} else {
+        PasteResult result = bookpaste$fillBook(clipboard, client.keyboard::getClipboard, client.keyboard::setClipboard);
+        //?}
         if (!result.handled()) {
             return false;
         }
 
-        //? if >=26.1 {
-        /*client.keyboardHandler.setClipboard(result.remaining());*/
-        //?} else {
-        client.keyboard.setClipboard(result.remaining());
-        //?}
         BookPasteMessages.show(client, bookpaste$createStatusMessage(result, client));
 
         return true;
     }
 
     @Unique
-    private PasteResult bookpaste$fillBook(String clipboard, Object client) {
+    private PasteResult bookpaste$fillBook(String clipboard, Supplier<String> readClipboard, Consumer<String> writeClipboard) {
         if (this.pages.isEmpty()) {
             return new PasteResult(false, clipboard, 0);
         }
 
-        List<String> workingPages = new ArrayList<>(this.pages);
+        List<String> before = bookpaste$snapshotPages();
+        List<String> workingPages = new ArrayList<>(before);
+        int beforePage = this.currentPage;
+        EditorSelection selection = bookpaste$selection();
+        int caret = selection.bookpaste$cursor();
+        int anchor = selection.bookpaste$anchor();
+        int emptyAfter = CursorPaste.emptyPagesAfter(workingPages, beforePage);
+        int slots = BookPasteBookLimits.pageLimit() - (workingPages.size() - 1 - emptyAfter);
+        CursorPaste.Result result = CursorPaste.insert(workingPages.get(beforePage), caret, anchor, PasteHelper.normalizeClipboard(clipboard),
+                slots, this::bookpaste$fitsOnPage, PasteHelper::buildPage);
+        if (result.used == 0) return new PasteResult(true, clipboard, 0);
+
+        CursorPaste.replacePage(workingPages, beforePage, emptyAfter, result.parts);
+        if (!before.equals(workingPages)) {
+            bookpaste$applyCursorPaste(workingPages, beforePage + result.cursorPart);
+        }
+        bookpaste$selection().bookpaste$setSelection(result.offset, result.offset);
+        List<String> after = bookpaste$snapshotPages();
+        PasteUndo.completePaste(this, clipboard, result.remaining, readClipboard, writeClipboard, () -> {
+            if (bookpaste$isSigning() || before.size() > BookPasteBookLimits.pageLimit()
+                    || !after.equals(bookpaste$snapshotPages())) return false;
+            if (this.currentPage != beforePage || !after.equals(before)) bookpaste$applyCursorPaste(before, beforePage);
+            bookpaste$selection().bookpaste$setSelection(caret, anchor);
+            return true;
+        });
+        return new PasteResult(true, result.remaining, result.used);
+    }
+
+    @Unique
+    private void bookpaste$applyCursorPaste(List<String> pages, int targetPage) {
+        bookpaste$setPagesAndCurrentPage(pages, targetPage);
+        if (this.pages.size() < pages.size()) {
+            this.pages.addAll(pages.subList(this.pages.size(), pages.size()));
+        }
+    }
+
+    @Override
+    public EditorSelection bookpaste$selection() {
         //? if >=26.1 {
-        /*workingPages.set(this.currentPage, this.page.getValue());*/
+        /*return FabricEditorSelection.multiline(this.page);*/
+        //?} else if >=1.21.6 {
+        return FabricEditorSelection.multiline(this.editBox);
+        //?} else if <1.16.2 {
+        /*return EditorSelection.of(field_24269::getSelectionStart, field_24269::getSelectionEnd, field_24269::method_27548);*/
+        //?} else {
+        /*return EditorSelection.of(currentPageSelectionManager::getSelectionStart, currentPageSelectionManager::getSelectionEnd,
+                currentPageSelectionManager::setSelection);*/
         //?}
-        //? if >=1.21.8 {
+    }
+
+    @Unique
+    private List<String> bookpaste$snapshotPages() {
+        List<String> snapshot = new ArrayList<>(this.pages);
+        //? if >=26.1 {
+        /*snapshot.set(this.currentPage, this.page.getValue());*/
+        //?}
+        //? if >=1.21.6 {
         //? if <26.1 {
-        workingPages.set(this.currentPage, this.editBox.getText());
+        snapshot.set(this.currentPage, this.editBox.getText());
         //?}
         //?}
-        //? if <1.21.8 {
+        //? if <1.21.6 {
         /*String currentContent = this.getCurrentPageContent();
-        workingPages.set(this.currentPage, currentContent == null ? "" : currentContent);*/
+        snapshot.set(this.currentPage, currentContent == null ? "" : currentContent);*/
         //?}
 
-        String remaining = clipboard;
-        int pagesUsed = 0;
-        boolean changed = false;
-        int lastTouchedPage = this.currentPage;
-
-        int pageLimit = ru.svyaton.bookpaste.BookPasteBookLimits.pageLimit();
-        for (int pageIndex = this.currentPage; pageIndex < pageLimit; pageIndex++) {
-            if (pageIndex >= workingPages.size()) {
-                workingPages.add("");
-            }
-
-            String base = workingPages.get(pageIndex);
-            PasteHelper.PageSlice slice = PasteHelper.buildPage(base, remaining, candidate -> bookpaste$fitsOnPage(candidate),
-                    pageIndex == pageLimit - 1);
-            boolean consumedText = !slice.remainingText().equals(remaining);
-            if (!consumedText && base.isEmpty()) {
-                break;
-            }
-
-            if (!slice.pageText().equals(base)) {
-                workingPages.set(pageIndex, slice.pageText());
-                changed = true;
-            }
-
-            if (consumedText) {
-                pagesUsed++;
-                lastTouchedPage = pageIndex;
-            }
-
-            remaining = slice.remainingText();
-            if (remaining.isEmpty()) {
-                break;
-            }
-        }
-
-        if (changed) {
-            this.pages.clear();
-            this.pages.addAll(workingPages);
-            this.currentPage = lastTouchedPage;
-            //? if <1.21.8 {
-            /*this.dirty = true;
-            this.setPageContent(this.pages.get(this.currentPage));
-            this.updateButtons();
-            this.finalizeBook(false);*/
-            //?}
-            //? if >=26.1 {
-            /*this.updatePageContent();
-            this.updateButtonVisibility();
-            this.saveChanges();*/
-            //?}
-            //? if >=1.21.8 && <26.1 {
-            this.updatePage();
-            this.updatePreviousPageButtonVisibility();
-            this.finalizeBook();
-            //?}
-        }
-
-        return new PasteResult(true, remaining, pagesUsed);
+        return snapshot;
     }
 
     @Unique
@@ -327,6 +382,13 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     }
     //?}
 
+    //? if <1.21.6 {
+    /*@Override
+    public boolean bookpaste$isSigning() {
+        return this.signing;
+    }*/
+    //?}
+
     @Override
     public List<String> bookpaste$getPages() {
         return this.pages;
@@ -342,9 +404,10 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
         this.pages.clear();
         this.pages.addAll(pages);
         this.currentPage = currentPage;
-        //? if <1.21.8 {
+        //? if <1.21.6 {
         /*this.dirty = true;
         this.setPageContent(this.pages.get(this.currentPage));
+        this.bookpaste$refreshLegacyPage();
         this.updateButtons();
         this.finalizeBook(false);*/
         //?}
@@ -353,7 +416,7 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
         this.updateButtonVisibility();
         this.saveChanges();*/
         //?}
-        //? if >=1.21.8 && <26.1 {
+        //? if >=1.21.6 && <26.1 {
         this.updatePage();
         this.updatePreviousPageButtonVisibility();
         this.finalizeBook();

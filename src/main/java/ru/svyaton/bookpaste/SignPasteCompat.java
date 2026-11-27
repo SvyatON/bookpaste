@@ -10,12 +10,11 @@ import java.lang.reflect.Method;
 
 public final class SignPasteCompat {
     private static final int SIGN_LINE_COUNT = 4;
-    private static final int SIGN_LINE_WIDTH = 90;
 
     private SignPasteCompat() {
     }
 
-    public static boolean handlePaste(Object screen) {
+    public static boolean handlePaste(Object screen, int lineWidth, EditorSelection selection) {
         //? if >=26.1 {
         /*Minecraft client = Minecraft.getInstance();*/
         //?} else {
@@ -50,63 +49,71 @@ public final class SignPasteCompat {
             Method setter = findMethod(screen.getClass(), String.class,
                     "setCurrentRowMessage", "setMessage", "method_49913", "method_45660", "method_16205");
 
-            String remaining = PasteHelper.normalizeClipboard(clipboard);
-            int startRow = clamp(rowField.getInt(screen), 0, Math.min(SIGN_LINE_COUNT, messages.length) - 1);
-            int linesUsed = 0;
-            int lastRow = startRow;
-
-            for (int row = startRow; row < SIGN_LINE_COUNT && row < messages.length && !remaining.isEmpty(); row++) {
-                String before = remaining;
-                String base = messages[row] == null ? "" : messages[row];
-                //? if >=26.1 {
-                /*PasteHelper.PageSlice slice = PasteHelper.buildSignLine(base, remaining,
-                        candidate -> client.font.width(candidate) <= SIGN_LINE_WIDTH,
-                        row == SIGN_LINE_COUNT - 1);*/
-                //?} else {
-                PasteHelper.PageSlice slice = PasteHelper.buildSignLine(base, remaining,
-                        candidate -> client.textRenderer.getWidth(candidate) <= SIGN_LINE_WIDTH,
-                        row == SIGN_LINE_COUNT - 1);
-                //?}
-
-                if (!slice.pageText().equals(base)) {
-                    rowField.setInt(screen, row);
-                    if (setter != null) {
-                        setter.invoke(screen, slice.pageText());
-                    } else {
-                        messages[row] = slice.pageText();
+            String input = PasteHelper.normalizeClipboard(clipboard);
+            int limit = Math.min(SIGN_LINE_COUNT, messages.length);
+            int startRow = clamp(rowField.getInt(screen), 0, limit - 1);
+            String[] beforeRows = messages.clone();
+            int cursor = selection.bookpaste$cursor();
+            int anchor = selection.bookpaste$anchor();
+            int end = startRow + 1;
+            while (end < limit && (messages[end] == null || messages[end].isEmpty())) end++;
+            //? if >=26.1 {
+            /*PasteHelper.PageFitter fitter = text -> text.indexOf('\n') < 0 && client.font.width(text) <= lineWidth;*/
+            //?} else {
+            PasteHelper.PageFitter fitter = text -> text.indexOf('\n') < 0 && client.textRenderer.getWidth(text) <= lineWidth;
+            //?}
+            String original = messages[startRow] == null ? "" : messages[startRow];
+            CursorPaste.Result result = CursorPaste.insert(original, cursor, anchor, input,
+                    end - startRow, fitter, PasteHelper::buildSignLine);
+            int linesUsed = result.used;
+            String remaining = linesUsed == 0 ? clipboard : result.remaining;
+            if (linesUsed > 0) {
+                for (int index = 0; index < result.parts.size(); index++) {
+                    setRow(screen, rowField, setter, messages, startRow + index, result.parts.get(index));
+                }
+                rowField.setInt(screen, startRow + result.cursorPart);
+                selection.bookpaste$setSelection(result.offset, result.offset);
+                String[] afterRows = messages.clone();
+                PasteUndo.Restore undo = () -> {
+                    if (!java.util.Arrays.equals(afterRows, messages)) return false;
+                    for (int row = 0; row < beforeRows.length; row++) {
+                        if (!java.util.Objects.equals(beforeRows[row], afterRows[row])) {
+                            setRow(screen, rowField, setter, messages, row, beforeRows[row]);
+                        }
                     }
-                    lastRow = row;
-                }
-
-                remaining = slice.remainingText();
-                if (!remaining.equals(before)) {
-                    linesUsed++;
-                    lastRow = row;
-                }
-            }
-
-            rowField.setInt(screen, lastRow);
-            if (!remaining.isEmpty()) {
+                    rowField.setInt(screen, startRow);
+                    selection.bookpaste$setSelection(cursor, anchor);
+                    return true;
+                };
                 //? if >=26.1 {
-                /*client.keyboardHandler.setClipboard(remaining);*/
+                /*PasteUndo.completePaste(screen, clipboard, remaining,
+                        client.keyboardHandler::getClipboard, client.keyboardHandler::setClipboard, undo);*/
                 //?} else {
-                client.keyboard.setClipboard(remaining);
+                PasteUndo.completePaste(screen, clipboard, remaining,
+                        client.keyboard::getClipboard, client.keyboard::setClipboard, undo);
                 //?}
             }
 
             if (client.player != null) {
                 //? if >=26.1 {
                 /*BookPasteMessages.show(client, PasteHelper.createSignStatusMessage(linesUsed, remaining,
-                        candidate -> client.font.width(candidate) <= SIGN_LINE_WIDTH));*/
+                        candidate -> client.font.width(candidate) <= lineWidth));*/
                 //?} else {
                 BookPasteMessages.show(client, PasteHelper.createSignStatusMessage(linesUsed, remaining,
-                        candidate -> client.textRenderer.getWidth(candidate) <= SIGN_LINE_WIDTH));
+                        candidate -> client.textRenderer.getWidth(candidate) <= lineWidth));
                 //?}
             }
             return true;
         } catch (ReflectiveOperationException | ClassCastException ex) {
             return false;
         }
+    }
+
+    private static void setRow(Object screen, Field rowField, Method setter, String[] messages, int row, String text)
+            throws ReflectiveOperationException {
+        rowField.setInt(screen, row);
+        if (setter != null) setter.invoke(screen, text);
+        else messages[row] = text;
     }
 
     private static int clamp(int value, int min, int max) {

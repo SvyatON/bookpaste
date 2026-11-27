@@ -15,7 +15,7 @@ abstract class EditBoxMixin {
     @Inject(method = "keyPressed(III)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handleBookPaste(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
         Minecraft client = Minecraft.getInstance();
-        if (BookPasteInputUtil.isPasteShortcutPressed(client) && client.screen instanceof BookPasteScreenHandler) {
+        if (BookPasteInputUtil.isPasteShortcut(keyCode, modifiers) && client.screen instanceof BookPasteScreenHandler) {
             if (((BookPasteScreenHandler) client.screen).bookpaste$handleLargePaste()) {
                 cir.setReturnValue(true);
             }

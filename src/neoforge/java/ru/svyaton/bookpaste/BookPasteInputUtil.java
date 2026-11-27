@@ -1,38 +1,15 @@
 package ru.svyaton.bookpaste;
 
 import net.minecraft.client.Minecraft;
-
 import org.lwjgl.glfw.GLFW;
 
 public final class BookPasteInputUtil {
     private BookPasteInputUtil() {
     }
 
-    public static boolean isPasteShortcutPressed(Minecraft client) {
-
-        if (client == null) {
-            return false;
-        }
-
-        long handle = client.getWindow().getWindow();
-
-        return (isControlDown(handle) && isKeyPressed(handle, GLFW.GLFW_KEY_V))
-                || (isShiftDown(handle) && isKeyPressed(handle, GLFW.GLFW_KEY_INSERT));
+    public static boolean isPasteShortcut(int key, int modifiers) {
+        int pasteModifiers = GLFW.GLFW_MOD_CONTROL | (Minecraft.ON_OSX ? GLFW.GLFW_MOD_SUPER : 0);
+        return (key == GLFW.GLFW_KEY_V && (modifiers & pasteModifiers) != 0)
+                || (key == GLFW.GLFW_KEY_INSERT && (modifiers & GLFW.GLFW_MOD_SHIFT) != 0);
     }
-
-    private static boolean isControlDown(long handle) {
-        return isKeyPressed(handle, GLFW.GLFW_KEY_LEFT_CONTROL)
-                || isKeyPressed(handle, GLFW.GLFW_KEY_RIGHT_CONTROL);
-    }
-
-    private static boolean isShiftDown(long handle) {
-        return isKeyPressed(handle, GLFW.GLFW_KEY_LEFT_SHIFT)
-                || isKeyPressed(handle, GLFW.GLFW_KEY_RIGHT_SHIFT);
-    }
-
-    private static boolean isKeyPressed(long handle, int keyCode) {
-        int state = GLFW.glfwGetKey(handle, keyCode);
-        return state == GLFW.GLFW_PRESS || state == GLFW.GLFW_REPEAT;
-    }
-
 }

@@ -148,42 +148,50 @@ public final class PasteHelper {
             return 0;
         }
 
-        String left = normalizeClipboard(remaining);
+        String text = normalizeClipboard(remaining);
+        int start = skipSignWhitespace(text, 0);
         int usedLines = 0;
-        int lineInSign = 0;
 
-        while (!left.isEmpty()) {
-            PageSlice slice = buildSignLine("", left, fitter, lineInSign == 3);
-            if (slice.pageText().isEmpty() && slice.remainingText().equals(left)) {
-                return Math.max(1, (usedLines + 3) / 4 + 1);
+        while (start < text.length()) {
+            SignLineSlice slice = fitSignLine("", text, start, fitter, usedLines % 4 == 3);
+            if (slice.nextIndex == start) {
+                return (int) ((usedLines + 3L) / 4) + 1;
             }
-
-            left = slice.remainingText();
+            start = slice.nextIndex;
             usedLines++;
-            lineInSign = (lineInSign + 1) % 4;
         }
 
-        return Math.max(1, (usedLines + 3) / 4);
+        return Math.max(1, (int) ((usedLines + 3L) / 4));
     }
 
     public static PageSlice buildSignLine(String base, String remaining, PageFitter fitter, boolean finalSignLine) {
         String safeBase = base == null ? "" : base;
-        String left = trimLeft(remaining == null ? "" : remaining);
-        if (left.isEmpty()) {
-            return new PageSlice(safeBase, "");
+        String text = remaining == null ? "" : remaining;
+        int start = skipSignWhitespace(text, 0);
+        SignLineSlice slice = fitSignLine(safeBase, text, start, fitter, finalSignLine);
+        return new PageSlice(slice.line, text.substring(slice.nextIndex));
+    }
+
+    private static SignLineSlice fitSignLine(String base, String text, int start, PageFitter fitter, boolean finalSignLine) {
+        if (start == text.length()) {
+            return new SignLineSlice(base, start);
         }
 
-        int hardBreak = left.indexOf('\n');
-        int segmentLength = hardBreak >= 0 ? hardBreak : left.length();
-        String segment = left.substring(0, segmentLength);
-
-        if (segment.isEmpty() && hardBreak == 0) {
-            return new PageSlice(safeBase, trimLeft(left.substring(1)));
+        int capacity = Math.max(0, BookPasteBookLimits.MAX_PAGE_LENGTH - base.length());
+        int scanEnd = start + Math.min(text.length() - start, capacity + 1);
+        int end = start;
+        while (end < scanEnd && text.charAt(end) != '\n') {
+            end++;
+        }
+        boolean hardBreak = end < scanEnd;
+        if (end == start) {
+            return new SignLineSlice(base, skipSignWhitespace(text, start + 1));
         }
 
-        int maxAppend = findMaxAppend(safeBase, segment, fitter);
+        String segment = text.substring(start, end);
+        int maxAppend = findMaxAppend(base, segment, fitter);
         if (maxAppend <= 0) {
-            return new PageSlice(safeBase, left);
+            return new SignLineSlice(base, start);
         }
 
         int cut = maxAppend >= segment.length()
@@ -195,12 +203,18 @@ public final class PasteHelper {
             addition = segment.substring(0, cut);
         }
 
-        int remainingIndex = cut;
-        if (hardBreak >= 0 && cut >= segmentLength) {
-            remainingIndex = hardBreak + 1;
-        }
+        int next = start + cut + (hardBreak && cut == segment.length() ? 1 : 0);
+        return new SignLineSlice(base + addition, skipSignWhitespace(text, next));
+    }
 
-        return new PageSlice(safeBase + addition, trimLeft(left.substring(remainingIndex)));
+    private static final class SignLineSlice {
+        private final String line;
+        private final int nextIndex;
+
+        private SignLineSlice(String line, int nextIndex) {
+            this.line = line;
+            this.nextIndex = nextIndex;
+        }
     }
 
     private static int chooseSignCutIndex(String text, int maxAppend, boolean finalSignLine) {
@@ -268,10 +282,17 @@ public final class PasteHelper {
             }
         }
 
-        if (low > 0 && low < remaining.length()
-                && (Character.isHighSurrogate(remaining.charAt(low - 1)) && Character.isLowSurrogate(remaining.charAt(low))
-                    || remaining.charAt(low - 1) == '\u00a7')) {
-            low--;
+        if (low > 0 && low < remaining.length()) {
+            if (Character.isHighSurrogate(remaining.charAt(low - 1)) && Character.isLowSurrogate(remaining.charAt(low))) {
+                low--;
+            }
+            int markerStart = low;
+            while (markerStart > 0 && remaining.charAt(markerStart - 1) == '\u00a7') {
+                markerStart--;
+            }
+            if ((low - markerStart) % 2 != 0) {
+                low--;
+            }
         }
         return low;
     }
@@ -387,6 +408,13 @@ public final class PasteHelper {
             }
         }
         return -1;
+    }
+
+    private static int skipSignWhitespace(String text, int index) {
+        while (index < text.length() && text.charAt(index) != '\n' && Character.isWhitespace(text.charAt(index))) {
+            index++;
+        }
+        return index;
     }
 
     private static String trimLeft(String text) {

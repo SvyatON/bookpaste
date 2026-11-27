@@ -11,9 +11,13 @@ import java.util.List;
 import net.minecraft.client.MinecraftClient;
 //?}
 //? if >=26.1 {
-/*import net.minecraft.client.gui.screens.Screen;*/
+/*import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.events.GuiEventListener;*/
 //?} else {
 import net.minecraft.client.gui.screen.Screen;
+//? if >=1.20 {
+import net.minecraft.client.gui.Element;
+//?}
 //?}
 //? if >=26.1 {
 /*import net.minecraft.network.chat.Component;*/
@@ -31,21 +35,8 @@ import net.minecraft.text.LiteralText;*/
 public final class ScribbleCompat {
     private static final int PAGE_WIDTH = 114;
     private static final int PAGE_HEIGHT = 128;
-    private static boolean pasteShortcutWasDown;
 
     private ScribbleCompat() {
-    }
-
-    //? if >=26.1 {
-    /*public static void tick(Minecraft client) {*/
-    //?} else {
-    public static void tick(MinecraftClient client) {
-    //?}
-        boolean pasteShortcutDown = BookPasteInputUtil.isPasteShortcutPressed(client);
-        if (pasteShortcutDown && !pasteShortcutWasDown) {
-            handlePaste();
-        }
-        pasteShortcutWasDown = pasteShortcutDown;
     }
 
     public static boolean handlePaste() {
@@ -55,30 +46,15 @@ public final class ScribbleCompat {
         MinecraftClient client = MinecraftClient.getInstance();
         //?}
         //? if >=26.2 {
-        /*if (!(client.gui.screen() instanceof Screen)) {*/
+        /*Screen screen = client.gui.screen();*/
+        //?} else if >=26.1 {
+        /*Screen screen = client.screen;*/
+        //?} else {
+        Screen screen = client.currentScreen;
         //?}
-        //? if >=26.1 {
-//? if <26.2 {
-        /*if (!(client.screen instanceof Screen)) {*/
-        //?}
-        //?}
-        //? if <26.1 {
-        if (!(client.currentScreen instanceof Screen)) {
-        //?}
+        if (!isScribbleScreen(screen)) {
             return false;
         }
-
-        //? if >=26.2 {
-        /*Screen screen = (Screen)client.gui.screen();*/
-        //?}
-        //? if >=26.1 {
-//? if <26.2 {
-        /*Screen screen = (Screen)client.screen;*/
-        //?}
-        //?}
-        //? if <26.1 {
-        Screen screen = (Screen)client.currentScreen;
-        //?}
 
         //? if >=26.1 {
         /*String clipboard = client.keyboardHandler.getClipboard();*/
@@ -89,13 +65,9 @@ public final class ScribbleCompat {
             return false;
         }
 
+        boolean committed = false;
         try {
             BookPasteBookEditAccess access = (screen instanceof BookPasteBookEditAccess) ? (BookPasteBookEditAccess) screen : null;
-            boolean isScribble = isScribbleScreen(screen);
-            if (!isScribble) {
-                return false;
-            }
-
             List<String> workingPages;
             int currentPage;
 
@@ -105,7 +77,12 @@ public final class ScribbleCompat {
                 currentPage = access.bookpaste$getCurrentPage();
             } else {
                 workingPages = getScribblePages(screen);
-                currentPage = ScribblePageAccess.focusedPage(screen);
+                currentPage = ScribblePageAccess.focusedPage(screen, ScribbleCompat::isPageFocused);
+            }
+
+            if (access != null && access.bookpaste$isSigning()) return false;
+            if (!BookPasteMessages.checkBookPageLimit(workingPages.size())) {
+                return true;
             }
 
             while (workingPages.size() <= currentPage) {
@@ -117,86 +94,103 @@ public final class ScribbleCompat {
                 workingPages.set(currentPage, currentPageContent);
             }
 
-            String remaining = PasteHelper.normalizeClipboard(clipboard);
-            int pagesUsed = 0;
-            boolean changed = false;
-            int lastTouchedPage = currentPage;
-
-            int pageLimit = BookPasteBookLimits.pageLimit();
-            for (int pageIndex = currentPage; pageIndex < pageLimit; pageIndex++) {
-                while (workingPages.size() <= pageIndex) {
-                    workingPages.add("");
+            List<String> before = new ArrayList<>(workingPages);
+            EditorSelection selection = selection(screen, access, currentPage);
+            if (selection == null) return false;
+            int caret = selection.bookpaste$cursor();
+            int anchor = selection.bookpaste$anchor();
+            int emptyAfter = CursorPaste.emptyPagesAfter(workingPages, currentPage);
+            int slots = BookPasteBookLimits.pageLimit() - (workingPages.size() - 1 - emptyAfter);
+            CursorPaste.Result result = CursorPaste.insertFormatted(workingPages.get(currentPage), caret, anchor,
+                    PasteHelper.normalizeClipboard(clipboard), slots, text -> fitsOnPage(text, client));
+            String remaining = result.used == 0 ? clipboard : result.remaining;
+            if (result.used > 0) {
+                CursorPaste.replacePage(workingPages, currentPage, emptyAfter, result.parts);
+                int target = currentPage + result.cursorPart;
+                if (!before.equals(workingPages)) {
+                    applyPages(screen, access, workingPages, target);
                 }
-
-                String base = workingPages.get(pageIndex);
-                PasteHelper.PageSlice slice = PasteHelper.buildPage(base, remaining,
-                        candidate -> fitsOnPage(candidate, client),
-                        pageIndex == pageLimit - 1);
-                String nextRemaining = slice.remainingText();
-                boolean consumed = !nextRemaining.equals(remaining);
-                if (consumed && !nextRemaining.isEmpty()) {
-                    nextRemaining = ScribblePageAccess.continueFormatting(slice.pageText(), nextRemaining);
-                    consumed = !nextRemaining.equals(remaining);
-                }
-                if (!consumed && base.isEmpty()) {
-                    break;
-                }
-
-                if (!slice.pageText().equals(base)) {
-                    workingPages.set(pageIndex, slice.pageText());
-                    changed = true;
-                }
-
-                if (consumed) {
-                    pagesUsed++;
-                    lastTouchedPage = pageIndex;
-                }
-
-                remaining = nextRemaining;
-                if (remaining.isEmpty()) {
-                    break;
-                }
+                committed = true;
+                int offset = CursorPaste.visibleOffset(result.parts.get(result.cursorPart), result.offset);
+                EditorSelection.move(() -> selection(screen, access, target), offset, offset);
+                List<String> after = snapshotPages(screen, access);
+                PasteUndo.Restore undo = () -> {
+                    if ((access != null && access.bookpaste$isSigning()) || before.size() > BookPasteBookLimits.pageLimit()
+                            || !after.equals(snapshotPages(screen, access))) return false;
+                    applyPages(screen, access, before, currentPage);
+                    EditorSelection.move(() -> selection(screen, access, currentPage), caret, anchor);
+                    return true;
+                };
+                //? if >=26.1 {
+                /*PasteUndo.completePaste(screen, clipboard, remaining,
+                        client.keyboardHandler::getClipboard, client.keyboardHandler::setClipboard, undo);*/
+                //?} else {
+                PasteUndo.completePaste(screen, clipboard, remaining,
+                        client.keyboard::getClipboard, client.keyboard::setClipboard, undo);
+                //?}
             }
-
-            if (changed) {
-                if (access != null) {
-                    List<String> originalPages = new ArrayList<>(access.bookpaste$getPages());
-                    int originalPage = access.bookpaste$getCurrentPage();
-                    ScribblePageAccess.LegacyReplacement replacement = ScribblePageAccess.stageLegacy(screen, workingPages, originalPages);
-                    try {
-                        replacement.commit();
-                        setOptionalFieldValue(screen, "scribble$dirty", true);
-                        access.bookpaste$setPagesAndCurrentPage(workingPages, lastTouchedPage);
-                        if (hasMethod(screen.getClass(), "scribble$history$switchPage", int.class)) {
-                            Method switchPage = findMethod(screen.getClass(), "scribble$history$switchPage", int.class);
-                            switchPage.setAccessible(true);
-                            switchPage.invoke(screen, lastTouchedPage);
-                        }
-                    } catch (ReflectiveOperationException | RuntimeException exception) {
-                        try {
-                            replacement.rollback();
-                            access.bookpaste$setPagesAndCurrentPage(originalPages, originalPage);
-                        } catch (ReflectiveOperationException | RuntimeException restoreFailure) {
-                            exception.addSuppressed(restoreFailure);
-                        }
-                        throw exception;
-                    }
-                } else {
-                    ScribblePageAccess.replacePages(screen, workingPages, lastTouchedPage);
-                }
-            }
-
-            //? if >=26.1 {
-            /*client.keyboardHandler.setClipboard(remaining);*/
-            //?} else {
-            client.keyboard.setClipboard(remaining);
-            //?}
-            sendStatus(client, pagesUsed, remaining);
-            pasteShortcutWasDown = true;
+            sendStatus(client, result.used, remaining);
             return true;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             java.util.logging.Logger.getLogger("BookPaste").log(java.util.logging.Level.WARNING, "Could not paste into Scribble", exception);
-            return false;
+            return committed;
+        }
+    }
+
+    private static EditorSelection selection(Screen screen, BookPasteBookEditAccess access, int index)
+            throws ReflectiveOperationException {
+        if (access != null) return access.bookpaste$selection();
+        Field current = findField(screen.getClass(), "currentPage");
+        current.setAccessible(true);
+        Field areas = findField(screen.getClass(), "textAreas");
+        areas.setAccessible(true);
+        List<?> visible = (List<?>) areas.get(screen);
+        int offset = index - current.getInt(screen);
+        if (offset < 0 || offset >= visible.size()) return null;
+        Object area = visible.get(offset);
+        if (area == null) return null;
+        return FabricEditorSelection.multiline(invokeMethodWithReturn(area, "getRichTextField"));
+    }
+
+    private static List<String> snapshotPages(Screen screen, BookPasteBookEditAccess access) throws ReflectiveOperationException {
+        if (access == null) return getScribblePages(screen);
+        List<String> pages = ScribblePageAccess.readLegacyCache(screen, access.bookpaste$getPages().size());
+        if (pages == null) pages = new ArrayList<>(access.bookpaste$getPages());
+        int current = access.bookpaste$getCurrentPage();
+        if (current >= 0 && current < pages.size()) {
+            String text = getCurrentPageContent(screen, current);
+            if (text != null) pages.set(current, text);
+        }
+        return pages;
+    }
+
+    private static void applyPages(Screen screen, BookPasteBookEditAccess access, List<String> pages, int targetPage)
+            throws ReflectiveOperationException {
+        if (access != null) {
+            List<String> originalPages = new ArrayList<>(access.bookpaste$getPages());
+            int originalPage = access.bookpaste$getCurrentPage();
+            ScribblePageAccess.LegacyReplacement replacement = ScribblePageAccess.stageLegacy(screen, pages,
+                    originalPages, access.bookpaste$getPages());
+            try {
+                replacement.commit();
+                setOptionalFieldValue(screen, "scribble$dirty", true);
+                access.bookpaste$setPagesAndCurrentPage(pages, targetPage);
+                if (hasMethod(screen.getClass(), "scribble$history$switchPage", int.class)) {
+                    Method switchPage = findMethod(screen.getClass(), "scribble$history$switchPage", int.class);
+                    switchPage.setAccessible(true);
+                    switchPage.invoke(screen, targetPage);
+                }
+            } catch (ReflectiveOperationException | RuntimeException exception) {
+                try {
+                    replacement.rollback();
+                    access.bookpaste$setPagesAndCurrentPage(originalPages, originalPage);
+                } catch (ReflectiveOperationException | RuntimeException restoreFailure) {
+                    exception.addSuppressed(restoreFailure);
+                }
+                throw exception;
+            }
+        } else {
+            ScribblePageAccess.replacePages(screen, pages, targetPage);
         }
     }
 
@@ -216,7 +210,10 @@ public final class ScribbleCompat {
                 candidate -> fitsOnPage(candidate, client)));
     }
 
-    private static boolean isScribbleScreen(Screen screen) {
+    static boolean isScribbleScreen(Screen screen) {
+        if (screen == null || !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("scribble")) {
+            return false;
+        }
         if (screen.getClass().getName().contains("ScribbleBookEditScreen")) {
             return true;
         }
@@ -229,7 +226,7 @@ public final class ScribbleCompat {
         }
         try {
             findField(screen.getClass(), "richPages");
-            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("scribble")) return true;
+            return true;
         } catch (NoSuchFieldException ignored) {
         }
         try {
@@ -238,6 +235,16 @@ public final class ScribbleCompat {
         } catch (NoSuchFieldException e) {
             return hasMethod(screen.getClass(), "scribble$history$getRichEditBox");
         }
+    }
+
+    private static boolean isPageFocused(Object area) {
+        //? if >=26.1 {
+        /*return area instanceof GuiEventListener && ((GuiEventListener) area).isFocused();*/
+        //?} else if >=1.20 {
+        return area instanceof Element && ((Element) area).isFocused();
+        //?} else {
+        /*return false;*/
+        //?}
     }
 
     //? if >=26.1 {

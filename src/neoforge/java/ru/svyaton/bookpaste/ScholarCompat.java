@@ -22,7 +22,7 @@ public final class ScholarCompat {
         return isScholarScreen(screen.getClass()) ? BookPasteBookLimits.pageLimit() : original;
     }
 
-    public static boolean handlePaste(Object editor) {
+    public static boolean handlePaste(Object editor, boolean keepFormatting) {
         Minecraft client = Minecraft.getInstance();
         if (!(client.screen instanceof Screen)) {
             return false;
@@ -72,7 +72,8 @@ public final class ScholarCompat {
             int emptyAfter = CursorPaste.emptyPagesAfter(pages, startPageIndex);
             int slots = BookPasteBookLimits.pageLimit() - (pages.size() - 1 - emptyAfter);
             CursorPaste.Result result = CursorPaste.insertFormatted(pages.get(startPageIndex), caret, anchor,
-                    PasteHelper.normalizeClipboard(clipboard), slots, candidate -> fitsOnPage(candidate, client));
+                    PasteHelper.normalizeClipboard(keepFormatting ? clipboard
+                            : net.minecraft.ChatFormatting.stripFormatting(clipboard)), slots, candidate -> fitsOnPage(candidate, client));
             String remaining = result.used == 0 ? clipboard : result.remaining;
             if (result.used > 0) {
                 CursorPaste.replacePage(pages, startPageIndex, emptyAfter, result.parts);

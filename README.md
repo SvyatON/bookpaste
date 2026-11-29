@@ -4,7 +4,7 @@
 
 Paste long texts into Minecraft books and signs with automatic formatting and page splitting.
 
-**Fabric / NeoForge | Version 2.3 | By SvyatON**
+**Fabric / NeoForge | Version 2.3.1 | By SvyatON**
 
 [Download on Modrinth](https://modrinth.com/mod/bookpaste) | [Download on CurseForge](https://www.curseforge.com/minecraft/mc-mods/bookpaste)
 

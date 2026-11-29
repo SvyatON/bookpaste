@@ -5,6 +5,10 @@ public final class BookPasteBookLimits {
     public static final int MAX_PAGE_LENGTH = 1024;
 
     public static int pageLimit() {
+        return ViaFabricPlusBookLimits.cap(configuredPageLimit());
+    }
+
+    private static int configuredPageLimit() {
 //? if >=26.1 {
 /*net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
         if (client != null) {

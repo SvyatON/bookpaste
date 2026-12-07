@@ -22,10 +22,23 @@ public abstract class AbstractSignEditScreenKeyInputMixin {
     @Shadow
     private TextFieldHelper signField;
 
+    @Shadow
+    private int line;
+
+    @Shadow @Final
+    private String[] messages;
+
+    @Shadow
+    private void setMessage(String message) {
+    }
+
     @Inject(method = "keyPressed(III)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handlePaste(int keyCode, int scancode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
         if ((PasteUndo.isShortcut(keyCode, modifiers) && PasteUndo.undo(this))
-                || (BookPasteInputUtil.isPasteShortcut(keyCode, modifiers) && SignPasteCompat.handlePaste(this, sign.getMaxTextLineWidth(), EditorSelection.of(signField::getCursorPos, signField::getSelectionPos, signField::setSelectionRange)))) {
+                || (BookPasteInputUtil.isPasteShortcut(keyCode, modifiers)
+                && SignPasteCompat.handlePaste(this, sign.getMaxTextLineWidth(),
+                        EditorSelection.of(signField::getCursorPos, signField::getSelectionPos, signField::setSelectionRange),
+                        messages, line, row -> line = row, this::setMessage))) {
             cir.setReturnValue(true);
         }
     }

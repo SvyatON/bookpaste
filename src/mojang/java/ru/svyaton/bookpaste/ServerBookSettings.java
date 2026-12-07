@@ -1,7 +1,5 @@
 package ru.svyaton.bookpaste;
 
-import net.neoforged.api.distmarker.Dist;
-
 public final class ServerBookSettings {
     private static volatile boolean loaded;
 
@@ -9,7 +7,7 @@ public final class ServerBookSettings {
     }
 
     public static synchronized void load() {
-        if (net.neoforged.fml.loading.FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
+        if (BookPaste.isDedicatedServer()) {
             BookPasteConfigManager.loadForServer();
         } else {
             BookPasteConfigManager.load();

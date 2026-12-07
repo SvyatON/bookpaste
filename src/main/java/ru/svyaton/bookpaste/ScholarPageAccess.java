@@ -9,6 +9,14 @@ public final class ScholarPageAccess {
     private ScholarPageAccess() {
     }
 
+    public static int pageCount(Object screen) {
+        try {
+            return ((List<?>) field(screen.getClass(), "pages").get(screen)).size();
+        } catch (ReflectiveOperationException | ClassCastException incompatible) {
+            return 0;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public static void replacePages(Object screen, List<String> replacement, int spread) throws ReflectiveOperationException {
         List<String> pages = (List<String>) field(screen.getClass(), "pages").get(screen);

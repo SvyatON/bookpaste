@@ -21,7 +21,7 @@ java {
     withSourcesJar()
 }
 sourceSets.main {
-    java.setSrcDirs(listOf(rootProject.file("src/neoforge/java")))
+    java.setSrcDirs(listOf(rootProject.file("src/neoforge/java"), rootProject.file("src/mojang/java")))
     java.source(objects.sourceDirectorySet("sharedJava", "Shared BookPaste code").apply {
         srcDir(rootProject.file("src/main/java"))
         include(

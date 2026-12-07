@@ -2,13 +2,9 @@ package ru.svyaton.bookpaste;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
-import org.lwjgl.glfw.GLFW;
-
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.controls.ControlsScreen;
-import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 
 public final class BookPasteHotkeys {
 
@@ -52,12 +48,12 @@ public final class BookPasteHotkeys {
         setToggleFormatModeKey(client, TOGGLE_FORMAT_MODE.getDefaultKey());
     }
 
-    public static ControlsScreen createControlsScreen(Minecraft client, Screen parent) {
-        return new ControlsScreen(parent, client.options);
+    public static Screen createControlsScreen(Minecraft client, Screen parent) {
+        return BookPasteClient.controls(client, parent);
     }
 
     private static boolean shouldIgnoreHotkey(Screen screen) {
-        return screen instanceof BookPasteConfigScreen || screen instanceof ControlsScreen || screen instanceof KeyBindsScreen;
+        return screen instanceof BookPasteConfigScreen || BookPasteClient.isControls(screen);
     }
 
 }

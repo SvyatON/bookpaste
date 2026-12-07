@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 
 import org.lwjgl.glfw.GLFW;
 
-public final class BookPasteConfigScreen extends Screen {
+public class BookPasteConfigScreen extends Screen {
     private static final int MAX_MOUSE_BUTTON = 7;
     private BookPasteConfigLayout layout;
     private final Screen parent;

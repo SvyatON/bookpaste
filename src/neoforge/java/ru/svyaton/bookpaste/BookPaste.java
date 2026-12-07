@@ -1,5 +1,9 @@
 package ru.svyaton.bookpaste;
 
+import java.nio.file.Path;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,6 +15,18 @@ public final class BookPaste {
     public BookPaste(IEventBus bus) {
         ServerBookSettings.load();
         bus.addListener(BookPaste::registerPayloads);
+    }
+
+    static Path configDirectory() {
+        return FMLPaths.CONFIGDIR.get();
+    }
+
+    static boolean isDedicatedServer() {
+        return !FMLEnvironment.dist.isClient();
+    }
+
+    static boolean isModLoaded(String modId) {
+        return ModList.get().isLoaded(modId);
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {

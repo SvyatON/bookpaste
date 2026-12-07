@@ -1,5 +1,8 @@
 plugins {
     id("dev.kikugie.stonecutter")
+    id("net.minecraftforge.gradle") version "7.0.29" apply false
+    id("net.minecraftforge.jarjar") version "0.2.3" apply false
+    id("net.minecraftforge.renamer") version "1.0.19" apply false
 }
 
 stonecutter active "1.21.11-fabric"

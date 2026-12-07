@@ -4,7 +4,7 @@
 
 Paste long texts into Minecraft books and signs with automatic formatting and page splitting.
 
-**Fabric / NeoForge | Version 2.3.1 | By SvyatON**
+**Fabric / Forge / NeoForge | Version 2.3.1 | By SvyatON**
 
 [Download on Modrinth](https://modrinth.com/mod/bookpaste) | [Download on CurseForge](https://www.curseforge.com/minecraft/mc-mods/bookpaste)
 
@@ -20,7 +20,7 @@ Paste long texts into Minecraft books and signs with automatic formatting and pa
 
 ## Getting started
 
-For **Fabric**, install Fabric API and add Mod Menu to access the settings. For **NeoForge**, no additional dependency is needed; open the settings from the Mods screen. Use the BookPaste JAR matching your loader and Minecraft version.
+For **Fabric**, install Fabric API and add Mod Menu to access the settings. For **Forge** and **NeoForge**, open the settings from the Mods screen. Use the BookPaste JAR matching your loader and Minecraft version.
 
 Open a writable book or sign and press **Ctrl+V**. Press **Ctrl+Z** (**Cmd+Z** on macOS) to undo the last BookPaste insertion in that editor. Press **F8** to switch formatting modes; the hotkey is configurable.
 
@@ -40,13 +40,15 @@ Choose the matching range when downloading. One JAR covers the whole listed rang
 | 26.2 | 26.2 |
 | 26.3 | 26.3 |
 
-The NeoForge port covers **1.21-1.21.1** with one JAR. Minimum NeoForge: **21.0.0-beta** for 1.21, **21.1.1** for 1.21.1. Requires Java 21. Forge is planned.
+The Forge port covers **1.20-1.20.1** with one JAR and requires Java 17. Minimum Forge: **46.0.1** for 1.20 and **47.0.0** for 1.20.1.
+
+The NeoForge port covers **1.21-1.21.1** with one JAR and requires Java 21. Minimum NeoForge: **21.0.0-beta** for 1.21 and **21.1.1** for 1.21.1.
 
 ## Page settings
 
 In singleplayer, set your page limit through the settings screen. Disabling the custom limit restores 100 pages; enabling it again restores your last value.
 
-To use more than 100 pages on a server, install BookPaste on both the server and clients. Fabric also requires Fabric API; NeoForge needs no extra dependency. The same JAR works on either side. Server settings are read-only in the client menu and do not overwrite personal settings.
+To use more than 100 pages on a server, install BookPaste on both the server and clients. Fabric also requires Fabric API. The same JAR works on either side. Server settings are read-only in the client menu and do not overwrite personal settings.
 
 <details>
 <summary>Server configuration</summary>
@@ -72,13 +74,14 @@ Use **JDK 25**. From the repository root on Windows:
 
 ```powershell
 .\gradlew.bat :26.3-fabric:build
+.\gradlew.bat :1.20.1-forge:build
 .\gradlew.bat :1.21.1-neoforge:build
 .\gradlew.bat buildAll --continue
 ```
 
-The first two commands build individual targets; `buildAll` builds all 18 Fabric targets and the NeoForge target through Stonecutter. On Linux and macOS, replace `.\gradlew.bat` with `bash ./gradlew`. The first build downloads its dependencies.
+The first three commands build individual targets. `buildAll` builds every configured target through Stonecutter. On Linux and macOS, replace `.\gradlew.bat` with `bash ./gradlew`. The first build downloads its dependencies.
 
-Mod JARs are collected in **`build/fabric/`** and **`build/neoforge/`**. Source archives go in the `sources/` subfolder for each loader. GitHub contains the buildable source; compiled releases are available on Modrinth and CurseForge.
+Mod JARs are collected in **`build/fabric/`**, **`build/forge/`** and **`build/neoforge/`**. Source archives go in the `sources/` subfolder for each loader. Compiled releases are available on Modrinth and CurseForge.
 
 ## License
 

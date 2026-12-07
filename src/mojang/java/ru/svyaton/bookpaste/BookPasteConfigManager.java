@@ -12,12 +12,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 
-import net.neoforged.fml.loading.FMLPaths;
-
 public final class BookPasteConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("bookpaste.json");
-    private static final Path LEGACY_SERVER_PATH = FMLPaths.CONFIGDIR.get().resolve("bookpaste-server.json");
+    private static final Path CONFIG_PATH = BookPaste.configDirectory().resolve("bookpaste.json");
+    private static final Path LEGACY_SERVER_PATH = BookPaste.configDirectory().resolve("bookpaste-server.json");
     private static volatile BookPasteConfig config = new BookPasteConfig();
 
     private BookPasteConfigManager() {
@@ -68,7 +66,7 @@ public final class BookPasteConfigManager {
                 loaded.setMaxPages(limits.get("maxPages").getAsBigDecimal().intValueExact());
             }
             boolean inferToggle = !document.has("customBookPages") && limits.has("maxPages");
-            if (inferToggle || renameToggle && net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.DEDICATED_SERVER) {
+            if (inferToggle || renameToggle && BookPaste.isDedicatedServer()) {
                 loaded.setCustomBookPages(loaded.maxPages() != 100);
             }
             if (document.has("lastCustomMaxPages")) {

@@ -156,7 +156,7 @@ public final class ScribbleCompat {
     }
 
     static boolean isScribbleScreen(Screen screen) {
-        if (screen == null || !net.neoforged.fml.ModList.get().isLoaded("scribble")) {
+        if (screen == null || !BookPaste.isModLoaded("scribble")) {
             return false;
         }
         if (screen.getClass().getName().contains("ScribbleBookEditScreen")) {

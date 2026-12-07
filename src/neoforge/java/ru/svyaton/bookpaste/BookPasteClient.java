@@ -11,10 +11,20 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.fml.ModList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.controls.ControlsScreen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import java.lang.reflect.Proxy;
 
 @EventBusSubscriber(modid = "bookpaste", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class BookPasteClient {
+    static Screen controls(Minecraft client, Screen parent) {
+        return new ControlsScreen(parent, client.options);
+    }
+
+    static boolean isControls(Screen screen) {
+        return screen instanceof ControlsScreen || screen instanceof KeyBindsScreen;
+    }
+
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         ModList.get().getModContainerById("bookpaste").orElseThrow().registerExtensionPoint(

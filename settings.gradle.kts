@@ -5,6 +5,7 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
         maven("https://maven.neoforged.net/releases")
+        maven("https://maven.minecraftforge.net/") { name = "MinecraftForge" }
         maven("https://maven.fabricmc.net/") { name = "Fabric" }
     }
 }

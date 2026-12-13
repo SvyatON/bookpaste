@@ -27,9 +27,11 @@ Open a **Book and Quill** or a **sign**, place the cursor and press <kbd>Ctrl</k
 
 | Loader | Minecraft versions for BookPaste 2.4 | Settings |
 | --- | --- | --- |
-| Fabric | 1.16–1.21.11 and 26.1–26.3 | [Mod Menu](https://modrinth.com/mod/modmenu) |
+| Fabric | 1.16–1.21.11 and 26.1–26.3 | [Mod Menu](https://modrinth.com/mod/modmenu) or `/bookpaste` in chat (when supported) |
 | Forge | 1.20–1.20.1 | Mods screen |
 | NeoForge | 1.21–1.21.1 | Mods screen |
+
+`/bookpaste` runs on your client and needs no server permissions. On Fabric 1.16–1.16.1 or builds without client commands, use Mod Menu or edit `config/bookpaste.json` with the game closed.
 
 BookPaste supports **Scribble** and **Scholar** and includes nine languages.
 

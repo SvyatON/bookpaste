@@ -16,7 +16,7 @@ abstract class UnlimitedBookPacketMixin {
             target = "Lnet/minecraft/network/codec/ByteBufCodecs;list(I)Lnet/minecraft/network/codec/StreamCodec$CodecOperation;"), require = 1, allow = 1)
     private static StreamCodec.CodecOperation<ByteBuf, String, List<String>> bookpaste$packetPageLimit(
             StreamCodec.CodecOperation<ByteBuf, String, List<String>> original) {
-        return BookPacketPages.codec();
+        return BookPacketPages.vanillaEditor();
     }
 }*/
 //?}
@@ -36,11 +36,11 @@ abstract class UnlimitedBookPacketMixin {
             target = "Lnet/minecraft/network/codec/PacketCodecs;toList(I)Lnet/minecraft/network/codec/PacketCodec$ResultFunction;"), require = 1, allow = 1)
     private static PacketCodec.ResultFunction<ByteBuf, String, List<String>> bookpaste$packetPageLimit(
             PacketCodec.ResultFunction<ByteBuf, String, List<String>> original) {
-        return BookPacketPages.codec();
+        return BookPacketPages.vanillaEditor();
     }
 }
 //?}
-//? if >=1.17 && <1.20.5 {
+//? if >=1.17.1 && <1.20.5 {
 /*import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.packet.c2s.play.BookUpdateC2SPacket;
 import io.netty.handler.codec.DecoderException;
@@ -59,7 +59,7 @@ abstract class UnlimitedBookPacketMixin {
         int position = buffer.readerIndex();
         buffer.readVarInt();
         int count = buffer.readVarInt();
-        if (count < 0 || count > ServerBookSettings.pageLimit() || count > buffer.readableBytes()) {
+        if (count < 0 || count > Math.max(100, ServerBookSettings.pageLimit()) || count > buffer.readableBytes()) {
             throw new DecoderException("Invalid book page count: " + count);
         }
         buffer.readerIndex(position);
@@ -67,7 +67,7 @@ abstract class UnlimitedBookPacketMixin {
 
     @ModifyConstant(method = "<init>(Lnet/minecraft/network/PacketByteBuf;)V", constant = @Constant(intValue = 200), require = 1, allow = 1)
     private int bookpaste$packetPageLimit(int original) {
-        return ServerBookSettings.pageLimit();
+        return Math.max(100, ServerBookSettings.pageLimit());
     }
 }*/
 //?}

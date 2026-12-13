@@ -64,6 +64,25 @@ public final class BookPaste {
         return !FMLEnvironment.dist.isClient();
     }
 
+    static boolean supportsLectern(Object connection) {
+        return LecternSupport.READY && ServerBookCapabilities.supportsLectern(connection);
+    }
+
+    private static final class LecternSupport {
+        static final boolean READY = initialize();
+
+        private static boolean initialize() {
+            if (!isModLoaded("scholar")) return false;
+            try {
+                Class.forName("io.github.mortuusars.scholar.network.packet.serverbound.LecternEditBookC2SP",
+                        true, BookPaste.class.getClassLoader());
+                return ServerBookCapabilities.hasLecternCodec();
+            } catch (ClassNotFoundException | LinkageError unavailable) {
+                return false;
+            }
+        }
+    }
+
     static boolean isModLoaded(String modId) {
         return ModList.get().isLoaded(modId);
     }
@@ -73,12 +92,22 @@ public final class BookPaste {
     }
 
     public static void refreshLimits(MinecraftServer server) {
-        if (server != null) server.execute(() -> server.getPlayerList().getPlayers().forEach(BookPaste::advertise));
+        if (server == null) return;
+        int limit = ServerBookSettings.pageLimit();
+        server.execute(() -> {
+            BookLimitNotice.limitApplied(server, limit);
+            server.getPlayerList().getPlayers().forEach(BookPaste::advertise);
+        });
     }
 
     private static void advertise(ServerPlayer player) {
         if (canReceive(player)) {
-            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Limits(PROTOCOL, ServerBookSettings.pageLimit()));
+            int pages = ServerBookSettings.pageLimit();
+            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Limits(PROTOCOL, pages));
+            if (pages > 100 && supportsLectern(null)) {
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                        new Limits(ServerBookCapabilities.SCHOLAR_LECTERN, pages));
+            }
         }
     }
 }

@@ -25,10 +25,11 @@ sourceSets.main {
     java.source(objects.sourceDirectorySet("sharedJava", "Shared BookPaste code").apply {
         srcDir(rootProject.file("src/main/java"))
         include(
-            "**/AtomicConfigFile.java", "**/BookPasteConfig.java", "**/BookPasteConfigLayout.java",
+            "**/AtomicConfigFile.java", "**/BookPasteConfig.java", "**/BookPasteConfigLayout.java", "**/BookPageLimitInfo.java",
             "**/BookPasteScreenHandler.java", "**/PasteFormatMode.java", "**/ScholarPageAccess.java",
+            "**/ScholarCloseGuardMixin.java", "**/ScholarSignatureGuardMixin.java",
             "**/ScribblePageAccess.java", "**/ServerBookCapabilities.java", "**/PasteUndo.java",
-            "**/CursorPaste.java", "**/EditorSelection.java"
+            "**/CursorPaste.java", "**/EditorSelection.java", "**/BookPagePolicy.java", "**/BookLimitNotice.java"
         )
     })
     resources.setSrcDirs(listOf(rootProject.file("src/main/resources")))
@@ -37,8 +38,8 @@ sourceSets.main {
 neoForge {
     version = providers.gradleProperty("neoforge_version").orElse(targetProperty("neoforge_version")).get()
     runs {
-        create("client") { client(); gameDirectory.set(rootProject.file(".tools/neoforge/run-client")) }
-        create("server") { server(); programArguments.add("--nogui"); gameDirectory.set(rootProject.file(".tools/neoforge/run-server")) }
+        create("client") { client(); gameDirectory.set(project.file("run/client")) }
+        create("server") { server(); programArguments.add("--nogui"); gameDirectory.set(project.file("run/server")) }
     }
     mods { create("bookpaste") { sourceSet(sourceSets.main.get()) } }
 }
@@ -55,15 +56,30 @@ tasks.processResources {
     )
     inputs.properties(props)
     filesMatching(listOf("META-INF/neoforge.mods.toml", "bookpaste.mixins.json")) { expand(props) }
+    filesMatching("bookpaste.mixins.json") {
+        filter { line: String ->
+            if (line.contains("BookSigningLimitGuardMixin") || line.contains("BookPasteMixinPlugin")
+                    || line.contains("ViaFabric")) null else line
+        }
+    }
 }
 tasks.withType<Jar>().configureEach {
     from(rootProject.file("LICENSE"))
     from(rootProject.file("NOTICE"))
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
-val collectMod = tasks.register<Copy>("collectMod") {
-    from(tasks.jar.flatMap { it.archiveFile })
-    from(tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile }) { into("sources") }
-    into(rootProject.layout.buildDirectory.dir("neoforge"))
+val releaseDir = rootProject.layout.buildDirectory.dir("release/${property("mod_version")}/neoforge")
+tasks.jar { destinationDirectory.set(releaseDir) }
+val sourceJar = tasks.named<Jar>("sourcesJar") {
+    destinationDirectory.set(releaseDir.map { it.dir("sources") })
+}
+val releaseFiles = files(tasks.jar.flatMap { it.archiveFile }, sourceJar.flatMap { it.archiveFile })
+
+val collectMod = tasks.register("collectMod") {
+    group = "distribution"
+    dependsOn(releaseFiles)
+}
+rootProject.tasks.named("buildAll") {
+    inputs.files(releaseFiles)
 }
 tasks.build { dependsOn(collectMod) }

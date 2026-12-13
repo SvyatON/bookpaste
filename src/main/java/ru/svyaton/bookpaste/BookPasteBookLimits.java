@@ -4,6 +4,18 @@ public final class BookPasteBookLimits {
     public static final int MAX_PAGE_COUNT = 100;
     public static final int MAX_PAGE_LENGTH = 1024;
 
+    public static int pageLengthLimit() {
+        return ViaFabricPlusBookLimits.pageLengthLimit();
+    }
+
+    public static int firstLongPage(java.util.List<String> pages, int limit) {
+        if (limit >= MAX_PAGE_LENGTH) return 0;
+        for (int i = 0; i < pages.size(); i++) {
+            if (pages.get(i).length() > limit) return i + 1;
+        }
+        return 0;
+    }
+
     public static int pageLimit() {
         return ViaFabricPlusBookLimits.cap(configuredPageLimit());
     }

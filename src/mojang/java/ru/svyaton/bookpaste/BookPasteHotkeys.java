@@ -33,8 +33,10 @@ public final class BookPasteHotkeys {
     public static void cycleFormatMode(Minecraft client) {
 
         PasteFormatMode nextMode = BookPasteConfigManager.getConfig().formatMode().next();
-        BookPasteConfigManager.getConfig().setFormatMode(nextMode);
-        BookPasteConfigManager.save();
+        if (!BookPasteConfigManager.saveFormatMode(nextMode)) {
+            BookPasteMessages.warn(client, net.minecraft.network.chat.Component.translatable("text.bookpaste.config.save_failed"));
+            return;
+        }
         BookPasteMessages.showModeChanged(client, nextMode);
     }
 
@@ -56,4 +58,10 @@ public final class BookPasteHotkeys {
         return screen instanceof BookPasteConfigScreen || BookPasteClient.isControls(screen);
     }
 
+
+    public static boolean isEditor(Screen screen) {
+        return screen != null && (screen instanceof BookPasteScreenHandler
+                || screen instanceof net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen
+                || ScholarCompat.isScholarScreen(screen.getClass()) || ScribbleCompat.isScribbleScreen(screen));
+    }
 }

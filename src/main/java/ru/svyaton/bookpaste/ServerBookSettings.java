@@ -20,8 +20,9 @@ public final class ServerBookSettings {
 
     public static int pageLimit() {
         if (!loaded) load();
-        if (!BookPasteConfigManager.getConfig().customBookPages()) return 100;
-        int value = BookPasteConfigManager.getConfig().maxPages();
+        BookPasteConfig current = BookPasteConfigManager.getConfig();
+        if (!current.customBookPages()) return 100;
+        int value = current.maxPages();
         return value == 0 ? Integer.MAX_VALUE : value;
     }
 }

@@ -58,9 +58,11 @@ public final class SignPasteCompat {
             int end = startRow + 1;
             while (end < limit && (messages[end] == null || messages[end].isEmpty())) end++;
             //? if >=26.1 {
-            /*PasteHelper.PageFitter fitter = text -> text.indexOf('\n') < 0 && client.font.width(text) <= lineWidth;*/
+            /*PasteHelper.PageFitter fitter = text -> text.length() <= PasteHelper.MAX_SIGN_LENGTH
+                    && text.indexOf('\n') < 0 && client.font.width(text) <= lineWidth;*/
             //?} else {
-            PasteHelper.PageFitter fitter = text -> text.indexOf('\n') < 0 && client.textRenderer.getWidth(text) <= lineWidth;
+            PasteHelper.PageFitter fitter = text -> text.length() <= PasteHelper.MAX_SIGN_LENGTH
+                    && text.indexOf('\n') < 0 && client.textRenderer.getWidth(text) <= lineWidth;
             //?}
             String original = messages[startRow] == null ? "" : messages[startRow];
             CursorPaste.Result result = CursorPaste.insert(original, cursor, anchor, input,
@@ -86,21 +88,20 @@ public final class SignPasteCompat {
                     return true;
                 };
                 //? if >=26.1 {
-                /*PasteUndo.completePaste(screen, clipboard, remaining,
+                /*boolean updated = PasteUndo.completePaste(screen, clipboard, remaining,
                         client.keyboardHandler::getClipboard, client.keyboardHandler::setClipboard, undo);*/
                 //?} else {
-                PasteUndo.completePaste(screen, clipboard, remaining,
+                boolean updated = PasteUndo.completePaste(screen, clipboard, remaining,
                         client.keyboard::getClipboard, client.keyboard::setClipboard, undo);
                 //?}
+                if (!updated) return true;
             }
 
             if (client.player != null) {
                 //? if >=26.1 {
-                /*BookPasteMessages.show(client, PasteHelper.createSignStatusMessage(linesUsed, remaining,
-                        candidate -> client.font.width(candidate) <= lineWidth));*/
+                /*BookPasteMessages.show(client, PasteHelper.createSignStatusMessage(linesUsed, remaining, fitter));*/
                 //?} else {
-                BookPasteMessages.show(client, PasteHelper.createSignStatusMessage(linesUsed, remaining,
-                        candidate -> client.textRenderer.getWidth(candidate) <= lineWidth));
+                BookPasteMessages.show(client, PasteHelper.createSignStatusMessage(linesUsed, remaining, fitter));
                 //?}
             }
             return true;

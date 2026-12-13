@@ -28,21 +28,23 @@ sourceSets.main {
     java.source(objects.sourceDirectorySet("sharedJava", "Shared BookPaste code").apply {
         srcDir(rootProject.file("src/main/java"))
         include(
-            "**/AtomicConfigFile.java", "**/BookPasteConfig.java", "**/BookPasteConfigLayout.java",
+            "**/AtomicConfigFile.java", "**/BookPasteConfig.java", "**/BookPasteConfigLayout.java", "**/BookPageLimitInfo.java",
             "**/BookPasteScreenHandler.java", "**/PasteFormatMode.java", "**/ScholarPageAccess.java",
+            "**/ScholarCloseGuardMixin.java", "**/ScholarSignatureGuardMixin.java",
             "**/ScribblePageAccess.java", "**/ServerBookCapabilities.java", "**/PasteUndo.java",
-            "**/CursorPaste.java", "**/EditorSelection.java"
+            "**/CursorPaste.java", "**/EditorSelection.java", "**/BookPagePolicy.java", "**/BookLimitNotice.java"
         )
     })
     resources.setSrcDirs(listOf(rootProject.file("src/main/resources"), rootProject.file("src/forge/resources")))
     resources.exclude("fabric.mod.json", "META-INF/neoforge.mods.toml", "bookpaste.mixins.json")
 }
 minecraft {
+    if (gradle.startParameter.isOffline) mavenizerArguments.addAll("--offline", "--cache-only")
     mappings("official", mc)
     runs {
-        register("client") { workingDir = rootProject.layout.projectDirectory.dir(".tools/forge/$mc/client") }
+        register("client") { workingDir = layout.projectDirectory.dir("run/client") }
         register("server") {
-            workingDir = rootProject.layout.projectDirectory.dir(".tools/forge/$mc/server")
+            workingDir = layout.projectDirectory.dir("run/server")
             args("--nogui")
         }
     }
@@ -56,7 +58,7 @@ repositories {
 configurations.configureEach {
     resolutionStrategy.force("net.sf.jopt-simple:jopt-simple:5.0.4")
 }
-jarJar.register { archiveClassifier = "" }
+jarJar.register { archiveClassifier = "dev" }
 dependencies {
     implementation(minecraft.dependency(project.name, "net.minecraftforge:forge:$mc-${targetProperty("forge_version")}"))
     annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
@@ -95,17 +97,25 @@ tasks.jar {
     manifest.attributes("MixinConfigs" to "bookpaste.forge.mixins.json")
     from(sourceSets.main.get().extensions.extraProperties.get("refMapFile")!!) { rename { "bookpaste.forge.refmap.json" } }
 }
-tasks.named<Jar>("sourcesJar") {
+val releaseDir = rootProject.layout.buildDirectory.dir("release/${property("mod_version")}/forge")
+val sourceJar = tasks.named<Jar>("sourcesJar") {
+    destinationDirectory.set(releaseDir.map { it.dir("sources") })
     from(rootProject.file("LICENSE"))
     from(rootProject.file("NOTICE"))
 }
+val releaseName = "${base.archivesName.get()}-$version.jar"
 val releaseJar = renamer.classes("reobfJarJar", tasks.named<Jar>("jarJar")) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(javaRelease)) })
     map.setFrom(renamer.mixin.generatedMappings.flatMap { it.output })
-    output.set(layout.buildDirectory.file("reobf/${base.archivesName.get()}-$version.jar"))
+    output.set(releaseDir.map { it.file(releaseName) })
 }.flatMap { it.output }
-val collectMod = tasks.register<Copy>("collectMod") {
-    from(releaseJar)
-    from(tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile }) { into("sources") }
-    into(rootProject.layout.buildDirectory.dir("forge"))
+val releaseFiles = files(releaseJar, sourceJar.flatMap { it.archiveFile })
+
+val collectMod = tasks.register("collectMod") {
+    group = "distribution"
+    dependsOn(releaseFiles)
+}
+rootProject.tasks.named("buildAll") {
+    inputs.files(releaseFiles)
 }
 tasks.build { dependsOn(collectMod) }

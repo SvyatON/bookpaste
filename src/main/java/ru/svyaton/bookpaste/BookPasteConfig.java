@@ -12,7 +12,7 @@ public final class BookPasteConfig {
 
     public void setLastCustomMaxPages(int pages) {
         if (pages < 0) throw new IllegalArgumentException("lastCustomMaxPages must be non-negative");
-        this.lastCustomMaxPages = pages;
+        this.lastCustomMaxPages = pages == 100 ? 0 : pages;
     }
 
     public int maxPages() {

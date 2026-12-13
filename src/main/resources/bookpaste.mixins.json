@@ -1,21 +1,35 @@
 {
   "required": true,
+  "plugin": "ru.svyaton.bookpaste.BookPasteMixinPlugin",
   "package": "ru.svyaton.bookpaste.mixin",
   "compatibilityLevel": "${mixin_java}",
   "mixins": [
     "UnlimitedWritableBookMixin",
     "UnlimitedBookPacketMixin",
+    "ScholarLecternMenuLimitMixin",
+    "ScholarLecternPacketLimitMixin",
+    "BookLimitNoticeServerMixin",
+    "BookLimitNoticeMixin",
     "ServerBookLimitMixin"
   ],
   "client": [
     "ClientBookLimitMixin",
+    "BookSigningLimitGuardMixin",
+    "ScholarLecternScreenLimitMixin",
     "UnlimitedBookEditScreenMixin",
     "BookEditScreenModernMixin",
+    "BookEditLimitGuardMixin",
+    "ViaFabricChannelAccessor",
+    "ViaFabricEditorLimitMixin",
+    "KeyboardFormatMixin",
     "AbstractSignEditScreenKeyInputMixin",
     "EditBoxMixin",
     "ScribbleBookPageLimitMixin",
+    "ScribbleLegacyPageLimitMixin",
     "ScholarFormattedStringEditorMixin",
     "ScholarBookPageLimitMixin",
+    "ScholarCloseGuardMixin",
+    "ScholarSignatureGuardMixin",
     "ScholarBookEditPageLimitMixin"
   ],
   "injectors": {

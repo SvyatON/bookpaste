@@ -56,7 +56,7 @@ public final class BookPasteHotkeys {
     );
     //?}
     //?}
-    //? if >=1.17 {
+    //? if >=1.17.1 {
     //? if <1.21.10 {
     /*public static final KeyBinding TOGGLE_FORMAT_MODE = KeyBindingHelper.registerKeyBinding(
             new KeyBinding(
@@ -68,7 +68,7 @@ public final class BookPasteHotkeys {
     );*/
     //?}
     //?}
-    //? if <1.17 {
+    //? if <1.17.1 {
     /*public static final KeyBinding TOGGLE_FORMAT_MODE = KeyBindingHelper.registerKeyBinding(
             new KeyBinding(
                     "key.bookpaste.toggle_format_mode",
@@ -85,7 +85,7 @@ public final class BookPasteHotkeys {
     public static void initialize() {
         //? if >=26.2 {
         /*ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            PasteUndo.retainFor(client.gui.screen());
+            retainUndo(client.gui.screen());
             if (shouldIgnoreHotkey(client.gui.screen())) {
                 while (TOGGLE_FORMAT_MODE.consumeClick()) {
                 }
@@ -100,7 +100,7 @@ public final class BookPasteHotkeys {
         //? if >=26.1 {
         //? if <26.2 {
         /*ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            PasteUndo.retainFor(client.screen);
+            retainUndo(client.screen);
             if (shouldIgnoreHotkey(client.screen)) {
                 while (TOGGLE_FORMAT_MODE.consumeClick()) {
                 }
@@ -115,7 +115,7 @@ public final class BookPasteHotkeys {
         //?}
         //? if <26.1 {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            PasteUndo.retainFor(client.currentScreen);
+            retainUndo(client.currentScreen);
             if (shouldIgnoreHotkey(client.currentScreen)) {
                 while (TOGGLE_FORMAT_MODE.wasPressed()) {
                 }
@@ -135,8 +135,16 @@ public final class BookPasteHotkeys {
     public static void cycleFormatMode(MinecraftClient client) {
     //?}
         PasteFormatMode nextMode = BookPasteConfigManager.getConfig().formatMode().next();
-        BookPasteConfigManager.getConfig().setFormatMode(nextMode);
-        BookPasteConfigManager.save();
+        if (!BookPasteConfigManager.saveFormatMode(nextMode)) {
+            //? if >=26.1 {
+            /*BookPasteMessages.warn(client, net.minecraft.network.chat.Component.translatable("text.bookpaste.config.save_failed"));*/
+            //?} else if >=1.19 {
+            BookPasteMessages.warn(client, net.minecraft.text.Text.translatable("text.bookpaste.config.save_failed"));
+            //?} else {
+            /*BookPasteMessages.warn(client, new net.minecraft.text.TranslatableText("text.bookpaste.config.save_failed"));*/
+            //?}
+            return;
+        }
         BookPasteMessages.showModeChanged(client, nextMode);
     }
 
@@ -183,4 +191,39 @@ public final class BookPasteHotkeys {
         return screen instanceof BookPasteConfigScreen || screen instanceof ControlsOptionsScreen;
     }
     //?}
+
+    private static void retainUndo(Screen screen) {
+        //? if >=26.1 {
+        /*if (screen instanceof net.minecraft.client.gui.screens.inventory.BookSignScreen) return;*/
+        //?} else if >=1.21.6 {
+        if (screen instanceof net.minecraft.client.gui.screen.ingame.BookSigningScreen) return;
+        //?}
+        if (!ScribbleCompat.isDiscardScreen(screen)) PasteUndo.retainFor(screen);
+    }
+
+    public static Object draftOwner(Screen screen) {
+        //? if >=26.1 {
+        /*if (screen instanceof net.minecraft.client.gui.screens.inventory.BookSignScreen) {
+            return EditorSelection.field(screen, net.minecraft.client.gui.screens.inventory.BookEditScreen.class);
+        }*/
+        //?} else if >=1.21.6 {
+        if (screen instanceof net.minecraft.client.gui.screen.ingame.BookSigningScreen) {
+            return EditorSelection.field(screen, net.minecraft.client.gui.screen.ingame.BookEditScreen.class);
+        }
+        //?}
+        return screen instanceof BookPasteBookEditAccess ? screen : null;
+    }
+
+    public static boolean isEditor(Screen screen) {
+        if (screen == null) return false;
+        //? if >=26.1 {
+        /*if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen) return true;*/
+        //?} else if >=1.19.3 {
+        if (screen instanceof net.minecraft.client.gui.screen.ingame.AbstractSignEditScreen) return true;
+        //?} else {
+        /*if (screen instanceof net.minecraft.client.gui.screen.ingame.SignEditScreen) return true;*/
+        //?}
+        return screen instanceof BookPasteScreenHandler || ScholarCompat.isScholarScreen(screen.getClass())
+                || ScribbleCompat.isScribbleScreen(screen);
+    }
 }

@@ -28,7 +28,7 @@ fun targetProperty(key: String): String = target.getProperty(key)?.takeIf { it.i
 val javaRelease = targetProperty("java_version").toInt()
 val unobfuscated = target.getProperty("unobfuscated", "false").toBooleanStrict()
 val supportsServerBooks = target.getProperty("supports_server", "false").toBooleanStrict()
-val fabricApiId = if (sc.eval(minecraftVersion, "<1.18.2")) "fabric" else "fabric-api"
+val fabricApiId = if (sc.eval(minecraftVersion, "<1.19.3")) "fabric" else "fabric-api"
 val loaderVersion = target.getProperty("fabric_loader_version", property("fabric_loader_version").toString())
 val modVersion = property("mod_version").toString()
 val modId = property("archives_base_name").toString()
@@ -52,7 +52,9 @@ configure<JavaPluginExtension> {
 }
 
 repositories {
-    mavenCentral()
+    mavenCentral {
+        if (minecraftVersion == "26.2") name = "MavenCentralLWJGL"
+    }
     maven("https://maven.terraformersmc.com") {
         content { includeGroup("com.terraformersmc") }
     }
@@ -109,8 +111,10 @@ tasks.named<ProcessResources>("processResources") {
     }
     filesMatching("bookpaste.mixins.json") {
         filter { line: String ->
-            if ((sc.eval(minecraftVersion, "<1.20.5") && line.contains("UnlimitedWritableBookMixin"))
-                || (sc.eval(minecraftVersion, "<1.17") && line.contains("UnlimitedBookPacketMixin"))) null
+            if ((sc.eval(minecraftVersion, "<1.20.5") &&
+                            (line.contains("UnlimitedWritableBookMixin") || line.contains("ScholarLectern")))
+                || (sc.eval(minecraftVersion, "<1.21.6") && line.contains("BookSigningLimitGuardMixin"))
+                || (sc.eval(minecraftVersion, "<1.17.1") && line.contains("UnlimitedBookPacketMixin"))) null
             else if (!supportsServerBooks && listOf("UnlimitedWritableBookMixin", "UnlimitedBookPacketMixin",
                     "ServerBookLimitMixin", "UnlimitedBookEditScreenMixin", "ClientBookLimitMixin").any { line.contains(it) }) null else line
         }
@@ -126,15 +130,24 @@ tasks.withType<Jar>().configureEach {
 val modJar = tasks.named<AbstractArchiveTask>(if (unobfuscated) "jar" else "remapJar")
 val sourceJar = tasks.named<AbstractArchiveTask>(if (unobfuscated) "sourcesJar" else "remapSourcesJar")
 
-val collectMod = tasks.register<Copy>("collectMod") {
-    group = "distribution"
-    from(modJar.flatMap { it.archiveFile })
-    from(sourceJar.flatMap { it.archiveFile }) {
-        into("sources")
-    }
-    into(rootProject.layout.buildDirectory.dir(loader))
+val releaseDir = rootProject.layout.buildDirectory.dir("release/$modVersion/$loader")
+modJar.configure { destinationDirectory.set(releaseDir) }
+sourceJar.configure {
+    destinationDirectory.set(releaseDir.map { it.dir("sources") })
+    archiveClassifier.set("sources")
 }
+if (!unobfuscated) {
+    tasks.named<Jar>("sourcesJar") { archiveClassifier.set("dev-sources") }
+}
+val releaseFiles = files(modJar.flatMap { it.archiveFile }, sourceJar.flatMap { it.archiveFile })
 
+val collectMod = tasks.register("collectMod") {
+    group = "distribution"
+    dependsOn(releaseFiles)
+}
+rootProject.tasks.named("buildAll") {
+    inputs.files(releaseFiles)
+}
 tasks.named("build") { dependsOn(collectMod) }
 tasks.register("buildAndCollect") {
     group = "build"

@@ -10,6 +10,8 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.fml.ModList;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.controls.ControlsScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
@@ -17,6 +19,11 @@ import java.lang.reflect.Proxy;
 
 @EventBusSubscriber(modid = "bookpaste", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class BookPasteClient {
+    static void showWarning(Minecraft client, Component message) {
+        client.getToasts().addToast(SystemToast.multiline(client,
+                new SystemToast.SystemToastId(3000L), Component.literal("BookPaste"), message));
+    }
+
     static Screen controls(Minecraft client, Screen parent) {
         return new ControlsScreen(parent, client.options);
     }
@@ -52,7 +59,7 @@ public final class BookPasteClient {
         @SubscribeEvent
         public static void tick(ClientTickEvent.Post event) {
             Minecraft client = Minecraft.getInstance();
-            PasteUndo.retainFor(client.screen);
+            if (!ScribbleCompat.isDiscardScreen(client.screen)) PasteUndo.retainFor(client.screen);
             BookPasteNetworkingClient.tick(client);
             BookPasteHotkeys.tick(client);
         }

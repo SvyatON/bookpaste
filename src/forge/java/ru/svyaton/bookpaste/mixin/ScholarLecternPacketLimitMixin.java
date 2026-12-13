@@ -14,9 +14,11 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.svyaton.bookpaste.BookPaste;
 import ru.svyaton.bookpaste.BookPasteBookLimits;
+import ru.svyaton.bookpaste.ServerBookCapabilities;
 import ru.svyaton.bookpaste.ServerBookSettings;
 
 @Pseudo
@@ -24,6 +26,11 @@ import ru.svyaton.bookpaste.ServerBookSettings;
 abstract class ScholarLecternPacketLimitMixin {
     @Shadow @Final
     private List<String> pages;
+
+    @Inject(method = "<clinit>", at = @At("TAIL"), require = 0)
+    private static void bookpaste$registerLectern(CallbackInfo ci) {
+        ServerBookCapabilities.registerLecternCodec();
+    }
 
     @ModifyConstant(method = "fromBuffer", constant = @Constant(intValue = 200), require = 0)
     private static int bookpaste$decodePageLimit(int original, FriendlyByteBuf buffer) {

@@ -20,9 +20,12 @@ public final class BookPaste implements ModInitializer {
     }
 
     public static void refreshLimits(net.minecraft.server.MinecraftServer server) {
-        if (server != null) {
-            server.execute(() -> server.getPlayerList().getPlayers().forEach(BookPaste::advertise));
-        }
+        if (server == null) return;
+        int limit = ServerBookSettings.pageLimit();
+        server.execute(() -> {
+            BookLimitNotice.limitApplied(server, limit);
+            server.getPlayerList().getPlayers().forEach(BookPaste::advertise);
+        });
     }
 
     public static boolean canReceive(ServerPlayer player) {
@@ -31,7 +34,11 @@ public final class BookPaste implements ModInitializer {
 
     private static void advertise(ServerPlayer player) {
         if (ServerPlayNetworking.canSend(player, BookLimitPayload.TYPE)) {
-            ServerPlayNetworking.send(player, new BookLimitPayload(BookLimitPayload.PROTOCOL, ServerBookSettings.pageLimit()));
+            int pages = ServerBookSettings.pageLimit();
+            ServerPlayNetworking.send(player, new BookLimitPayload(BookLimitPayload.PROTOCOL, pages));
+            if (pages > 100 && ServerBookCapabilities.hasLecternCodec()) {
+                ServerPlayNetworking.send(player, new BookLimitPayload(ServerBookCapabilities.SCHOLAR_LECTERN, pages));
+            }
         }
     }
 }*/
@@ -56,9 +63,12 @@ public final class BookPaste implements ModInitializer {
     }
 
     public static void refreshLimits(net.minecraft.server.MinecraftServer server) {
-        if (server != null) {
-            server.execute(() -> server.getPlayerManager().getPlayerList().forEach(BookPaste::advertise));
-        }
+        if (server == null) return;
+        int limit = ServerBookSettings.pageLimit();
+        server.execute(() -> {
+            BookLimitNotice.limitApplied(server, limit);
+            server.getPlayerManager().getPlayerList().forEach(BookPaste::advertise);
+        });
     }
 
     public static boolean canReceive(ServerPlayerEntity player) {
@@ -67,7 +77,11 @@ public final class BookPaste implements ModInitializer {
 
     private static void advertise(ServerPlayerEntity player) {
         if (ServerPlayNetworking.canSend(player, BookLimitPayload.TYPE)) {
-            ServerPlayNetworking.send(player, new BookLimitPayload(BookLimitPayload.PROTOCOL, ServerBookSettings.pageLimit()));
+            int pages = ServerBookSettings.pageLimit();
+            ServerPlayNetworking.send(player, new BookLimitPayload(BookLimitPayload.PROTOCOL, pages));
+            if (pages > 100 && ServerBookCapabilities.hasLecternCodec()) {
+                ServerPlayNetworking.send(player, new BookLimitPayload(ServerBookCapabilities.SCHOLAR_LECTERN, pages));
+            }
         }
     }
 }
@@ -96,7 +110,12 @@ public final class BookPaste implements ModInitializer {
     }
 
     public static void refreshLimits(net.minecraft.server.MinecraftServer server) {
-        if (server != null) server.execute(() -> server.getPlayerManager().getPlayerList().forEach(BookPaste::advertise));
+        if (server == null) return;
+        int limit = ServerBookSettings.pageLimit();
+        server.execute(() -> {
+            BookLimitNotice.limitApplied(server, limit);
+            server.getPlayerManager().getPlayerList().forEach(BookPaste::advertise);
+        });
     }
 
     public static boolean canReceive(ServerPlayerEntity player) {
@@ -135,7 +154,12 @@ public final class BookPaste implements ModInitializer {
     }
 
     public static void refreshLimits(net.minecraft.server.MinecraftServer server) {
-        if (server != null) server.execute(() -> server.getPlayerManager().getPlayerList().forEach(BookPaste::advertise));
+        if (server == null) return;
+        int limit = ServerBookSettings.pageLimit();
+        server.execute(() -> {
+            BookLimitNotice.limitApplied(server, limit);
+            server.getPlayerManager().getPlayerList().forEach(BookPaste::advertise);
+        });
     }
 
     public static boolean canReceive(ServerPlayerEntity player) {

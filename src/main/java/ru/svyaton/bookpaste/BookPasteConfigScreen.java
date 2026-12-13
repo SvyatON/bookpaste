@@ -56,7 +56,6 @@ import net.minecraft.text.TranslatableText;*/
 //?}
 
 public final class BookPasteConfigScreen extends Screen {
-    private static final int MAX_MOUSE_BUTTON = 7;
     private BookPasteConfigLayout layout;
     private final Screen parent;
     private PasteFormatMode formatMode;
@@ -105,7 +104,12 @@ public final class BookPasteConfigScreen extends Screen {
 }*/
 //?}
     private boolean waitingForKey;
-    private int waitingForKeyTicks;
+    private int activationKey = -1;
+    //? if >=26.1 {
+    /*private InputConstants.Key pendingKey;*/
+    //?} else {
+    private InputUtil.Key pendingKey;
+    //?}
 
     //? if >=1.17 {
     //? if <26.1 {
@@ -114,7 +118,11 @@ public final class BookPasteConfigScreen extends Screen {
     }
 
     private void bookpaste$open(Screen screen) {
+        //? if >=1.17.1 {
         MinecraftClient.getInstance().setScreen(screen);
+        //?} else {
+        /*MinecraftClient.getInstance().openScreen(screen);*/
+        //?}
     }
     //?}
     //?}
@@ -157,34 +165,40 @@ public final class BookPasteConfigScreen extends Screen {
 
     @Override
     protected void init() {
+        this.waitingForKey = false;
+        this.activationKey = -1;
+        boolean wasRemote = this.remoteServer;
+        BookPageLimitInfo info = this.currentPageLimit();
+        this.remoteServer = info != null;
+        if (wasRemote && !this.remoteServer) this.restoreLocalLimit();
         //? if >=26.1 {
-        /*this.remoteServer = Minecraft.getInstance().getConnection() != null && !Minecraft.getInstance().hasSingleplayerServer();
-        this.layout = new BookPasteConfigLayout(this.width, this.height, this.remoteServer,
-                key -> Component.translatable("text.bookpaste.config." + key).getString(), this.getFont()::width);*/
+        /*this.layout = new BookPasteConfigLayout(this.width, this.height,
+                (key, args) -> Component.translatable("text.bookpaste.config." + key, args).getString(), this.getFont()::width);*/
         //?} else {
-        this.remoteServer = MinecraftClient.getInstance().getNetworkHandler() != null && !MinecraftClient.getInstance().isInSingleplayer();
-        this.layout = new BookPasteConfigLayout(this.width, this.height, this.remoteServer,
-                key -> bookpaste$text("text.bookpaste.config." + key).getString(), this.textRenderer::getWidth);
+        this.layout = new BookPasteConfigLayout(this.width, this.height,
+                (key, args) -> bookpaste$text("text.bookpaste.config." + key, args).getString(), this.textRenderer::getWidth);
         //?}
+        this.layout.updateLimit(info);
         int buttonWidth = this.layout.width;
         int buttonX = this.layout.left;
         int centerButtonWidth = this.layout.halfWidth;
         //? if >=26.1 {
         /*
-        this.remoteServer = Minecraft.getInstance().getConnection() != null && !Minecraft.getInstance().hasSingleplayerServer();
-        String pageLimitText = this.pageLimitField == null
+        String pageLimitText = this.pageLimitField == null || wasRemote
                 ? Integer.toString(this.customBookPages ? this.maxPages : 100)
                 : this.pageLimitField.getValue();
-        if (this.remoteServer) pageLimitText = this.serverPageLimitText();
+        if (info != null) pageLimitText = info.value();
         this.pagesButton = this.addRenderableWidget(Button.builder(this.getPageLimitButtonText(), button -> {
             this.togglePageLimit();
         }).pos(buttonX, this.layout.pagesY).size(buttonWidth, 20)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(
                         Component.translatable("text.bookpaste.config.max_pages.description"))).build());
+        this.pagesButton.visible = !this.remoteServer;
         this.pagesButton.active = !this.remoteServer;
         this.pageLimitField = new net.minecraft.client.gui.components.EditBox(this.getFont(),
                 this.layout.fieldX, this.layout.limitY, this.layout.fieldWidth, 20,
-                Component.translatable("text.bookpaste.config.max_pages.label"));
+                Component.translatable(this.remoteServer ? "text.bookpaste.config.max_pages.server_label"
+                        : "text.bookpaste.config.max_pages.label"));
         this.pageLimitField.setMaxLength(10);
         this.pageLimitField.setValue(pageLimitText);
         this.pageLimitField.setEditable(!this.remoteServer);
@@ -194,17 +208,18 @@ public final class BookPasteConfigScreen extends Screen {
         //?}
 //? if <26.1 {
 
-        this.remoteServer = MinecraftClient.getInstance().getNetworkHandler() != null && !MinecraftClient.getInstance().isInSingleplayer();
-        String pageLimitText = this.pageLimitField == null
+        String pageLimitText = this.pageLimitField == null || wasRemote
                 ? Integer.toString(this.customBookPages ? this.maxPages : 100)
                 : this.pageLimitField.getText();
-        if (this.remoteServer) pageLimitText = this.serverPageLimitText();
+        if (info != null) pageLimitText = info.value();
         this.pagesButton = this.bookpaste$button(buttonX, this.layout.pagesY, buttonWidth,
                 this.getPageLimitButtonText(), button -> this.togglePageLimit());
+        this.pagesButton.visible = !this.remoteServer;
         this.pagesButton.active = !this.remoteServer;
         this.pageLimitField = new net.minecraft.client.gui.widget.TextFieldWidget(this.textRenderer,
                 this.layout.fieldX, this.layout.limitY, this.layout.fieldWidth, 20,
-                bookpaste$text("text.bookpaste.config.max_pages.label"));
+                bookpaste$text(this.remoteServer ? "text.bookpaste.config.max_pages.server_label"
+                        : "text.bookpaste.config.max_pages.label"));
         this.pageLimitField.setMaxLength(10);
         this.pageLimitField.setText(pageLimitText);
         this.pageLimitField.setEditable(!this.remoteServer);
@@ -241,7 +256,7 @@ public final class BookPasteConfigScreen extends Screen {
         //? if >=26.1 {
         /*this.keyBindingButton = this.addRenderableWidget(Button.builder(this.getKeyBindingButtonText(), button -> {
             this.waitingForKey = true;
-            this.waitingForKeyTicks = 0;
+            this.activationKey = -1;
             button.setMessage(Component.translatable("text.bookpaste.config.hotkey.listening"));
         }).pos(buttonX, this.layout.keyY).size(buttonWidth, 20).build());*/
         //?}
@@ -249,7 +264,7 @@ public final class BookPasteConfigScreen extends Screen {
         //? if <26.1 {
         this.keyBindingButton = this.bookpaste$addChild(ButtonWidget.builder(this.getKeyBindingButtonText(), button -> {
             this.waitingForKey = true;
-            this.waitingForKeyTicks = 0;
+            this.activationKey = -1;
             button.setMessage(Text.translatable("text.bookpaste.config.hotkey.listening"));
         }).dimensions(buttonX, this.layout.keyY, buttonWidth, 20).build());
         //?}
@@ -258,14 +273,14 @@ public final class BookPasteConfigScreen extends Screen {
         //? if >=1.19 {
         /*this.keyBindingButton = this.bookpaste$addChild(new ButtonWidget(buttonX, this.layout.keyY, buttonWidth, 20, this.getKeyBindingButtonText(), button -> {
             this.waitingForKey = true;
-            this.waitingForKeyTicks = 0;
+            this.activationKey = -1;
             button.setMessage(Text.translatable("text.bookpaste.config.hotkey.listening"));
         }));*/
         //?}
         //? if <1.19 {
         /*this.keyBindingButton = this.bookpaste$addChild(new ButtonWidget(buttonX, this.layout.keyY, buttonWidth, 20, this.getKeyBindingButtonText(), button -> {
             this.waitingForKey = true;
-            this.waitingForKeyTicks = 0;
+            this.activationKey = -1;
             button.setMessage(new TranslatableText("text.bookpaste.config.hotkey.listening"));
         }));*/
         //?}
@@ -273,7 +288,7 @@ public final class BookPasteConfigScreen extends Screen {
 
         //? if >=26.1 {
         /*this.addRenderableWidget(Button.builder(Component.translatable("text.bookpaste.config.hotkey.reset"), button -> {
-            BookPasteHotkeys.resetToggleFormatModeKey(Minecraft.getInstance());
+            this.pendingKey = BookPasteHotkeys.TOGGLE_FORMAT_MODE.getDefaultKey();
             this.waitingForKey = false;
             this.updateKeyBindingButtonText();
         }).pos(buttonX, this.layout.actionsY).size(centerButtonWidth, 20).build());*/
@@ -281,7 +296,7 @@ public final class BookPasteConfigScreen extends Screen {
         //? if >=1.19.3 {
         //? if <26.1 {
         this.bookpaste$addChild(ButtonWidget.builder(Text.translatable("text.bookpaste.config.hotkey.reset"), button -> {
-            BookPasteHotkeys.resetToggleFormatModeKey(MinecraftClient.getInstance());
+            this.pendingKey = BookPasteHotkeys.TOGGLE_FORMAT_MODE.getDefaultKey();
             this.waitingForKey = false;
             this.updateKeyBindingButtonText();
         }).dimensions(buttonX, this.layout.actionsY, centerButtonWidth, 20).build());
@@ -290,14 +305,14 @@ public final class BookPasteConfigScreen extends Screen {
         //? if <1.19.3 {
         //? if >=1.19 {
         /*this.bookpaste$addChild(new ButtonWidget(buttonX, this.layout.actionsY, centerButtonWidth, 20, Text.translatable("text.bookpaste.config.hotkey.reset"), button -> {
-            BookPasteHotkeys.resetToggleFormatModeKey(MinecraftClient.getInstance());
+            this.pendingKey = BookPasteHotkeys.TOGGLE_FORMAT_MODE.getDefaultKey();
             this.waitingForKey = false;
             this.updateKeyBindingButtonText();
         }));*/
         //?}
         //? if <1.19 {
         /*this.bookpaste$addChild(new ButtonWidget(buttonX, this.layout.actionsY, centerButtonWidth, 20, new TranslatableText("text.bookpaste.config.hotkey.reset"), button -> {
-            BookPasteHotkeys.resetToggleFormatModeKey(MinecraftClient.getInstance());
+            this.pendingKey = BookPasteHotkeys.TOGGLE_FORMAT_MODE.getDefaultKey();
             this.waitingForKey = false;
             this.updateKeyBindingButtonText();
         }));*/
@@ -331,29 +346,25 @@ public final class BookPasteConfigScreen extends Screen {
 
         //? if >=26.1 {
         /*Button doneButton = this.addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> {
-            this.saveConfig();
-            Minecraft.getInstance().setScreenAndShow(this.parent);
+            if (this.saveConfig()) Minecraft.getInstance().setScreenAndShow(this.parent);
         }).pos(buttonX, this.layout.footerY).size(centerButtonWidth, 20).build());*/
         //?}
         //? if >=1.19.3 {
         //? if <26.1 {
         this.doneButton = this.bookpaste$addChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> {
-            this.saveConfig();
-            this.bookpaste$open(this.parent);
+            if (this.saveConfig()) this.bookpaste$open(this.parent);
         }).dimensions(buttonX, this.layout.footerY, centerButtonWidth, 20).build());
         //?}
         //?}
         //? if <1.19.3 {
         //? if >=1.19 {
         /*this.doneButton = this.bookpaste$addChild(new ButtonWidget(buttonX, this.layout.footerY, centerButtonWidth, 20, Text.translatable("gui.done"), button -> {
-            this.saveConfig();
-            this.bookpaste$open(this.parent);
+            if (this.saveConfig()) this.bookpaste$open(this.parent);
         }));*/
         //?}
         //? if <1.19 {
         /*this.doneButton = this.bookpaste$addChild(new ButtonWidget(buttonX, this.layout.footerY, centerButtonWidth, 20, new TranslatableText("gui.done"), button -> {
-            this.saveConfig();
-            this.bookpaste$open(this.parent);
+            if (this.saveConfig()) this.bookpaste$open(this.parent);
         }));*/
         //?}
         //?}
@@ -392,55 +403,99 @@ public final class BookPasteConfigScreen extends Screen {
 
     }
 
-    private void saveConfig() {
-        BookPasteConfig config = BookPasteConfigManager.getConfig();
-        config.setFormatMode(this.formatMode);
-        if (!this.remoteServer) {
-            config.setCustomBookPages(this.customBookPages);
-            config.setMaxPages(this.maxPages);
-            config.setLastCustomMaxPages(this.rememberedMaxPages);
+    private boolean saveConfig() {
+        this.updatePageContext();
+        if (this.doneButton == null || !this.doneButton.active) return false;
+        if (!BookPasteConfigManager.saveSettings(this.formatMode, this.remoteServer,
+                this.maxPages, this.rememberedMaxPages)) {
+            //? if >=26.1 {
+            /*this.doneButton.setMessage(Component.translatable("text.bookpaste.config.save_failed").withStyle(net.minecraft.ChatFormatting.RED));*/
+            //?} else if >=1.19 {
+            this.doneButton.setMessage(Text.translatable("text.bookpaste.config.save_failed").formatted(net.minecraft.util.Formatting.RED));
+            //?} else {
+            /*this.doneButton.setMessage(new TranslatableText("text.bookpaste.config.save_failed").formatted(net.minecraft.util.Formatting.RED));*/
+            //?}
+            return false;
         }
-        BookPasteConfigManager.save();
+        if (this.pendingKey != null) {
+            //? if >=26.1 {
+            /*BookPasteHotkeys.setToggleFormatModeKey(Minecraft.getInstance(), this.pendingKey);*/
+            //?} else {
+            BookPasteHotkeys.setToggleFormatModeKey(MinecraftClient.getInstance(), this.pendingKey);
+            //?}
+            this.pendingKey = null;
+        }
         //? if >=26.1 {
         /*if (!this.remoteServer) BookPaste.refreshLimits(Minecraft.getInstance().getSingleplayerServer());*/
         //?} else {
         if (!this.remoteServer) BookPaste.refreshLimits(MinecraftClient.getInstance().getServer());
         //?}
+        return true;
     }
+
+    private void restoreLocalLimit() {
+        BookPasteConfig config = BookPasteConfigManager.getConfig();
+        this.maxPages = config.maxPages();
+        this.customBookPages = config.customBookPages();
+        this.rememberedMaxPages = this.maxPages == 100 ? config.lastCustomMaxPages() : this.maxPages;
+    }
+
+    private BookPageLimitInfo currentPageLimit() {
+        //? if >=26.1 {
+        /*Minecraft client = Minecraft.getInstance();
+        Object connection = client.hasSingleplayerServer() ? null : client.getConnection();*/
+        //?} else {
+        MinecraftClient client = MinecraftClient.getInstance();
+        Object connection = client.isInSingleplayer() ? null : client.getNetworkHandler();
+        //?}
+        return connection == null ? null : ViaFabricPlusBookLimits.describe(connection);
+    }
+
+    private String limitNarration() {
+        return this.title.getString() + (this.layout == null ? "" : this.layout.narration());
+    }
+
+    //? if >=26.1 {
+    /*@Override
+    public Component getNarrationMessage() {
+        return Component.literal(this.limitNarration());
+    }*/
+    //?} else if >=1.19 {
+    @Override
+    public Text getNarratedTitle() {
+        return Text.literal(this.limitNarration());
+    }
+    //?} else if >=1.17 {
+    /*@Override
+    public Text getNarratedTitle() {
+        return new LiteralText(this.limitNarration());
+    }*/
+    //?} else {
+    /*@Override
+    public String getNarrationMessage() {
+        return this.limitNarration();
+    }*/
+    //?}
 
     //? if >=26.1 {
     /*private void togglePageLimit() {
         if (this.remoteServer) return;
+        if (this.customBookPages && this.doneButton.active) this.rememberedMaxPages = this.maxPages;
         this.pageLimitField.setValue(Integer.toString(this.customBookPages ? 100 : this.rememberedMaxPages));
         this.updatePageLimit();
     }
 
     private void updatePageContext() {
-        Minecraft client = Minecraft.getInstance();
-        boolean remote = client.getConnection() != null && !client.hasSingleplayerServer();
-        if (remote != this.remoteServer) {
-            this.remoteServer = remote;
-            if (!remote) {
-                BookPasteConfig config = BookPasteConfigManager.getConfig();
-                this.maxPages = config.maxPages();
-                this.customBookPages = config.customBookPages();
-                this.rememberedMaxPages = this.maxPages == 100 ? config.lastCustomMaxPages() : this.maxPages;
-            }
-            this.pageLimitField.setEditable(!remote);
-            this.pageLimitField.active = !remote;
-            this.pageLimitField.setValue(remote ? this.serverPageLimitText()
-                    : Integer.toString(this.customBookPages ? this.maxPages : 100));
-            this.updatePageLimit();
-        }
-        if (remote) {
-            String value = this.serverPageLimitText();
-            if (!value.equals(this.pageLimitField.getValue())) this.pageLimitField.setValue(value);
-        }
-    }
-
-    private String serverPageLimitText() {
-        int limit = ServerBookCapabilities.pageLimit(Minecraft.getInstance().getConnection());
-        return Integer.toString(limit == Integer.MAX_VALUE ? 0 : limit);
+        BookPageLimitInfo info = this.currentPageLimit();
+        if (!this.layout.updateLimit(info)) return;
+        this.remoteServer = info != null;
+        if (!this.remoteServer) this.restoreLocalLimit();
+        this.pagesButton.visible = !this.remoteServer;
+        this.pageLimitField.setEditable(!this.remoteServer);
+        this.pageLimitField.active = !this.remoteServer;
+        String value = info != null ? info.value() : Integer.toString(this.customBookPages ? this.maxPages : 100);
+        if (!value.equals(this.pageLimitField.getValue())) this.pageLimitField.setValue(value);
+        this.updatePageLimit();
     }
 
     private void updatePageLimit() {
@@ -454,7 +509,6 @@ public final class BookPasteConfigScreen extends Screen {
             }
         }
         if (valid) this.customBookPages = this.maxPages != 100;
-        if (valid && !this.remoteServer && this.customBookPages) this.rememberedMaxPages = this.maxPages;
         if (this.pagesButton != null) {
             this.pagesButton.setMessage(this.getPageLimitButtonText());
             this.pagesButton.active = !this.remoteServer;
@@ -471,38 +525,24 @@ public final class BookPasteConfigScreen extends Screen {
     //?}
 
 //? if <26.1 {
-private void togglePageLimit() {
+    private void togglePageLimit() {
         if (this.remoteServer) return;
+        if (this.customBookPages && this.doneButton.active) this.rememberedMaxPages = this.maxPages;
         this.pageLimitField.setText(Integer.toString(this.customBookPages ? 100 : this.rememberedMaxPages));
         this.updatePageLimit();
     }
 
     private void updatePageContext() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        boolean remote = client.getNetworkHandler() != null && !client.isInSingleplayer();
-        if (remote != this.remoteServer) {
-            this.remoteServer = remote;
-            if (!remote) {
-                BookPasteConfig config = BookPasteConfigManager.getConfig();
-                this.maxPages = config.maxPages();
-                this.customBookPages = config.customBookPages();
-                this.rememberedMaxPages = this.maxPages == 100 ? config.lastCustomMaxPages() : this.maxPages;
-            }
-            this.pageLimitField.setEditable(!remote);
-            this.pageLimitField.active = !remote;
-            this.pageLimitField.setText(remote ? this.serverPageLimitText()
-                    : Integer.toString(this.customBookPages ? this.maxPages : 100));
-            this.updatePageLimit();
-        }
-        if (remote) {
-            String value = this.serverPageLimitText();
-            if (!value.equals(this.pageLimitField.getText())) this.pageLimitField.setText(value);
-        }
-    }
-
-    private String serverPageLimitText() {
-        int limit = ServerBookCapabilities.pageLimit(MinecraftClient.getInstance().getNetworkHandler());
-        return Integer.toString(limit == Integer.MAX_VALUE ? 0 : limit);
+        BookPageLimitInfo info = this.currentPageLimit();
+        if (!this.layout.updateLimit(info)) return;
+        this.remoteServer = info != null;
+        if (!this.remoteServer) this.restoreLocalLimit();
+        this.pagesButton.visible = !this.remoteServer;
+        this.pageLimitField.setEditable(!this.remoteServer);
+        this.pageLimitField.active = !this.remoteServer;
+        String value = info != null ? info.value() : Integer.toString(this.customBookPages ? this.maxPages : 100);
+        if (!value.equals(this.pageLimitField.getText())) this.pageLimitField.setText(value);
+        this.updatePageLimit();
     }
 
     private void updatePageLimit() {
@@ -516,7 +556,6 @@ private void togglePageLimit() {
             }
         }
         if (valid) this.customBookPages = this.maxPages != 100;
-        if (valid && !this.remoteServer && this.customBookPages) this.rememberedMaxPages = this.maxPages;
         if (this.pagesButton != null) {
             this.pagesButton.setMessage(this.getPageLimitButtonText());
             this.pagesButton.active = !this.remoteServer;
@@ -537,7 +576,6 @@ private void togglePageLimit() {
     //? if >=26.1 {
     /*@Override
     public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
-        this.extractTransparentBackground(extractor);
         extractor.centeredText(this.getFont(), this.getTitle(), this.width / 2, 8, 0xFFFFFFFF);
         for (BookPasteConfigLayout.Label label : this.layout.labels) {
             extractor.centeredText(this.getFont(), Component.literal(label.text), label.x, label.y, label.color);
@@ -547,16 +585,14 @@ private void togglePageLimit() {
     //?} else if >=1.20 {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        //? if >=1.20.4 {
-        this.renderInGameBackground(context);
-        //?} else {
+        //? if <1.20.4 {
         /*this.renderBackground(context);*/
         //?}
+        super.render(context, mouseX, mouseY, delta);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 0xFFFFFFFF);
         for (BookPasteConfigLayout.Label label : this.layout.labels) {
             context.drawCenteredTextWithShadow(this.textRenderer, label.text, label.x, label.y, label.color);
         }
-        super.render(context, mouseX, mouseY, delta);
     }
     //?} else {
     /*@Override
@@ -583,102 +619,70 @@ private void togglePageLimit() {
 //? if <26.1 {
         if (this.pageLimitField != null) this.updatePageContext();
 //?}
-
-        if (!this.waitingForKey) {
-            return;
-        }
-
-        this.waitingForKeyTicks++;
-        if (this.waitingForKeyTicks < 3) {
-            return;
-        }
-
-        //? if >=26.1 {
-        /*long handle = Minecraft.getInstance().getWindow().handle();*/
-        //?}
-        //? if <26.1 {
-        long handle = MinecraftClient.getInstance().getWindow().getHandle();
-        //?}
-        int pressedKey = -1;
-        //? if >=26.3 {
-        /*java.nio.ByteBuffer keys = org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyboardState();
-        if (keys == null) return;
-        for (int keyCode = 1; keyCode < keys.limit(); keyCode++) {
-            if (keys.get(keyCode) == 0) continue;
-            if (pressedKey != -1) return;
-            pressedKey = keyCode;
-        }
-        if (pressedKey == -1) {
-            int buttons = org.lwjgl.sdl.SDLMouse.SDL_GetMouseState((java.nio.FloatBuffer) null, (java.nio.FloatBuffer) null);
-            if (Integer.bitCount(buttons) != 1) return;
-            this.handleMouseBindingChange(Integer.numberOfTrailingZeros(buttons) + 1);
-            return;
-        }*/
-        //?} else {
-        for (int keyCode = GLFW.GLFW_KEY_SPACE; keyCode <= GLFW.GLFW_KEY_LAST; keyCode++) {
-            if (GLFW.glfwGetKey(handle, keyCode) != GLFW.GLFW_PRESS) {
-                continue;
-            }
-            if (pressedKey != -1) {
-                return;
-            }
-            pressedKey = keyCode;
-        }
-
-        if (pressedKey == -1) {
-            int pressedMouseButton = -1;
-            for (int button = 0; button <= MAX_MOUSE_BUTTON; button++) {
-                if (GLFW.glfwGetMouseButton(handle, button) != GLFW.GLFW_PRESS) {
-                    continue;
-                }
-                if (pressedMouseButton != -1) {
-                    return;
-                }
-                pressedMouseButton = button;
-            }
-
-            if (pressedMouseButton == -1) {
-                return;
-            }
-
-            this.handleMouseBindingChange(pressedMouseButton);
-            return;
-        }
-
-        //?}
-        this.handleKeyBindingChange(pressedKey);
     }
 
     //? if >=26.1 {
     /*@Override
-    public boolean keyPressed(KeyEvent input) {
-        if (!this.waitingForKey) {
-            return super.keyPressed(input);
-        }
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (!this.waitingForKey) return super.mouseClicked(event, doubleClick);
+        this.handleMouseBindingChange(event.button());
+        return true;
+    }
 
-        return this.handleKeyBindingChange(input.key());
+    @Override
+    public boolean keyPressed(KeyEvent input) {
+        if (this.waitingForKey) return this.handleKeyBindingChange(input.key());
+        boolean handled = super.keyPressed(input);
+        if (this.waitingForKey) this.activationKey = input.key();
+        return handled;
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent input) {
+        if (input.key() == this.activationKey) this.activationKey = -1;
+        return super.keyReleased(input);
     }*/
-    //?}
-    //? if >=1.21.10 {
-    //? if <26.1 {
+    //?} else if >=1.21.9 {
+    @Override
+    public boolean mouseClicked(net.minecraft.client.gui.Click event, boolean doubleClick) {
+        if (!this.waitingForKey) return super.mouseClicked(event, doubleClick);
+        this.handleMouseBindingChange(event.button());
+        return true;
+    }
+
     @Override
     public boolean keyPressed(KeyInput input) {
-        if (!this.waitingForKey) {
-            return super.keyPressed(input);
-        }
-
-        return this.handleKeyBindingChange(input.getKeycode());
+        if (this.waitingForKey) return this.handleKeyBindingChange(input.key());
+        boolean handled = super.keyPressed(input);
+        if (this.waitingForKey) this.activationKey = input.key();
+        return handled;
     }
-    //?}
-    //?}
-    //? if <1.21.10 {
-    /*@Override
-    public boolean keyPressed(int keyCode, int scancode, int modifiers) {
-        if (!this.waitingForKey) {
-            return super.keyPressed(keyCode, scancode, modifiers);
-        }
 
-        return this.handleKeyBindingChange(keyCode);
+    @Override
+    public boolean keyReleased(KeyInput input) {
+        if (input.key() == this.activationKey) this.activationKey = -1;
+        return super.keyReleased(input);
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (!this.waitingForKey) return super.mouseClicked(x, y, button);
+        this.handleMouseBindingChange(button);
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scancode, int modifiers) {
+        if (this.waitingForKey) return this.handleKeyBindingChange(keyCode);
+        boolean handled = super.keyPressed(keyCode, scancode, modifiers);
+        if (this.waitingForKey) this.activationKey = keyCode;
+        return handled;
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scancode, int modifiers) {
+        if (keyCode == this.activationKey) this.activationKey = -1;
+        return super.keyReleased(keyCode, scancode, modifiers);
     }*/
     //?}
 
@@ -730,21 +734,21 @@ private void togglePageLimit() {
     //? if >=26.1 {
     /*private Component getKeyBindingButtonText() {
         return Component.translatable("text.bookpaste.config.hotkey.button",
-                BookPasteHotkeys.TOGGLE_FORMAT_MODE.getTranslatedKeyMessage());
+                this.pendingKey == null ? BookPasteHotkeys.TOGGLE_FORMAT_MODE.getTranslatedKeyMessage() : this.pendingKey.getDisplayName());
     }*/
     //?}
     //? if >=1.19 {
     //? if <26.1 {
     private Text getKeyBindingButtonText() {
         return Text.translatable("text.bookpaste.config.hotkey.button",
-                BookPasteHotkeys.TOGGLE_FORMAT_MODE.getBoundKeyLocalizedText());
+                this.pendingKey == null ? BookPasteHotkeys.TOGGLE_FORMAT_MODE.getBoundKeyLocalizedText() : this.pendingKey.getLocalizedText());
     }
     //?}
     //?}
     //? if <1.19 {
     /*private Text getKeyBindingButtonText() {
         return new TranslatableText("text.bookpaste.config.hotkey.button",
-                BookPasteHotkeys.TOGGLE_FORMAT_MODE.getBoundKeyLocalizedText());
+                this.pendingKey == null ? BookPasteHotkeys.TOGGLE_FORMAT_MODE.getBoundKeyLocalizedText() : this.pendingKey.getLocalizedText());
     }*/
     //?}
 
@@ -768,46 +772,47 @@ private Text getPageLimitButtonText() {
     }
 
     private boolean handleKeyBindingChange(int keyCode) {
+        if (keyCode <= 0 || keyCode == this.activationKey) return true;
         //? if >=26.1 {
         /*if (keyCode == InputConstants.KEY_ESCAPE) {*/
         //?}
-        //? if >=1.17 {
+        //? if >=1.17.1 {
         //? if <26.1 {
         if (keyCode == InputUtil.GLFW_KEY_ESCAPE) {
         //?}
         //?}
-        //? if <1.17 {
+        //? if <1.17.1 {
         //? if <26.1 {
         /*if (keyCode == GLFW.GLFW_KEY_ESCAPE) {*/
         //?}
         //?}
             this.waitingForKey = false;
-            this.waitingForKeyTicks = 0;
+            this.activationKey = -1;
             this.updateKeyBindingButtonText();
             return true;
         }
 
         //? if >=26.1 {
-        /*BookPasteHotkeys.setToggleFormatModeKey(Minecraft.getInstance(), InputConstants.getKey(new KeyEvent(keyCode, 0, 0)));*/
+        /*this.pendingKey = InputConstants.getKey(new KeyEvent(keyCode, 0, 0));*/
         //?}
         //? if <26.1 {
-        BookPasteHotkeys.setToggleFormatModeKey(MinecraftClient.getInstance(), InputUtil.Type.KEYSYM.createFromCode(keyCode));
+        this.pendingKey = InputUtil.Type.KEYSYM.createFromCode(keyCode);
         //?}
         this.waitingForKey = false;
-        this.waitingForKeyTicks = 0;
+        this.activationKey = -1;
         this.updateKeyBindingButtonText();
         return true;
     }
 
     private void handleMouseBindingChange(int button) {
         //? if >=26.1 {
-        /*BookPasteHotkeys.setToggleFormatModeKey(Minecraft.getInstance(), InputConstants.Type.MOUSE.getOrCreate(button));*/
+        /*this.pendingKey = InputConstants.Type.MOUSE.getOrCreate(button);*/
         //?}
         //? if <26.1 {
-        BookPasteHotkeys.setToggleFormatModeKey(MinecraftClient.getInstance(), InputUtil.Type.MOUSE.createFromCode(button));
+        this.pendingKey = InputUtil.Type.MOUSE.createFromCode(button);
         //?}
         this.waitingForKey = false;
-        this.waitingForKeyTicks = 0;
+        this.activationKey = -1;
         this.updateKeyBindingButtonText();
     }
 }

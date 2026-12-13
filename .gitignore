@@ -1,16 +1,13 @@
-# Gradle
 .gradle/
 build/
 **/build/
 
-# IDEs
 .idea/
 out/
 .vscode/
 
-# Project Specific
 .tools/
+versions/*/run/
 
-# Google Drive sync files
 .tmp.driveupload/
 .tmp.drivedownload/

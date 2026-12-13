@@ -6,18 +6,26 @@
   "refmap": "bookpaste.forge.refmap.json",
   "mixins": [
     "UnlimitedBookPacketMixin",
+    "BookLimitNoticeServerMixin",
+    "BookLimitNoticeMixin",
     "ServerBookLimitMixin",
+    "ScholarLecternMenuLimitMixin",
     "ScholarLecternPacketLimitMixin"
   ],
   "client": [
     "ClientBookLimitMixin",
     "UnlimitedBookEditScreenMixin",
     "BookEditScreenModernMixin",
+    "BookEditLimitGuardMixin",
+    "KeyboardFormatMixin",
     "AbstractSignEditScreenKeyInputMixin",
     "EditBoxMixin",
     "ScribbleBookPageLimitMixin",
+    "ScribbleLegacyPageLimitMixin",
     "ScholarFormattedStringEditorMixin",
     "ScholarBookPageLimitMixin",
+    "ScholarCloseGuardMixin",
+    "ScholarSignatureGuardMixin",
     "ScholarBookEditPageLimitMixin",
     "ScholarLecternScreenLimitMixin"
   ],

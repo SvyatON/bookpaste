@@ -14,10 +14,19 @@ public final class BookPacketPages {
 
 
     public static <B extends ByteBuf> StreamCodec.CodecOperation<B, String, List<String>> codec() {
+        return codec(false);
+    }
+
+    public static <B extends ByteBuf> StreamCodec.CodecOperation<B, String, List<String>> vanillaEditor() {
+        return codec(true);
+    }
+
+    private static <B extends ByteBuf> StreamCodec.CodecOperation<B, String, List<String>> codec(boolean vanillaEditor) {
         return element -> new StreamCodec<B, List<String>>() {
             @Override
             public List<String> decode(B buffer) {
-                int count = ByteBufCodecs.readCount(buffer, ServerBookSettings.pageLimit());
+                int limit = ServerBookSettings.pageLimit();
+                int count = ByteBufCodecs.readCount(buffer, vanillaEditor ? Math.max(100, limit) : limit);
                 if (count < 0 || count > buffer.readableBytes()) {
                     throw new DecoderException("Invalid book page count: " + count);
                 }
@@ -49,10 +58,19 @@ public final class BookPacketPages {
 
 
     public static <B extends ByteBuf> PacketCodec.ResultFunction<B, String, List<String>> codec() {
+        return codec(false);
+    }
+
+    public static <B extends ByteBuf> PacketCodec.ResultFunction<B, String, List<String>> vanillaEditor() {
+        return codec(true);
+    }
+
+    private static <B extends ByteBuf> PacketCodec.ResultFunction<B, String, List<String>> codec(boolean vanillaEditor) {
         return element -> new PacketCodec<B, List<String>>() {
             @Override
             public List<String> decode(B buffer) {
-                int count = PacketCodecs.readCollectionSize(buffer, ServerBookSettings.pageLimit());
+                int limit = ServerBookSettings.pageLimit();
+                int count = PacketCodecs.readCollectionSize(buffer, vanillaEditor ? Math.max(100, limit) : limit);
                 if (count < 0 || count > buffer.readableBytes()) {
                     throw new DecoderException("Invalid book page count: " + count);
                 }

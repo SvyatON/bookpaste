@@ -1,6 +1,8 @@
 package ru.svyaton.bookpaste;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.controls.ControlsScreen;
@@ -17,6 +19,11 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @EventBusSubscriber(modid = "bookpaste", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class BookPasteClient {
+    static void showWarning(Minecraft client, Component message) {
+        client.getToasts().addToast(SystemToast.multiline(client,
+                SystemToast.SystemToastIds.TUTORIAL_HINT, Component.literal("BookPaste"), message));
+    }
+
     static Screen controls(Minecraft client, Screen parent) {
         return new ControlsScreen(parent, client.options);
     }
@@ -48,7 +55,7 @@ public final class BookPasteClient {
         public static void tick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             Minecraft client = Minecraft.getInstance();
-            PasteUndo.retainFor(client.screen);
+            if (!ScribbleCompat.isDiscardScreen(client.screen)) PasteUndo.retainFor(client.screen);
             BookPasteNetworkingClient.tick(client);
             BookPasteHotkeys.tick(client);
         }

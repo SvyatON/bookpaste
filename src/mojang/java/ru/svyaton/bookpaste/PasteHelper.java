@@ -6,11 +6,19 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
 public final class PasteHelper {
+    private static final int BOOK_HINT_CHAR_LIMIT = 32768;
+    private static final int BOOK_HINT_PAGE_LIMIT = 128;
+    private static final int SIGN_HINT_CHAR_LIMIT = 8192;
+    private static final int SIGN_HINT_LINE_LIMIT = 512;
+
     private PasteHelper() {
     }
 
     public static String continueFormatting(String page, String remaining) {
-        if (remaining.isEmpty()) return remaining;
+        return remaining.isEmpty() ? remaining : formattingPrefix(page) + remaining;
+    }
+
+    static String formattingPrefix(String page) {
         char color = 'r';
         int decorations = 0;
         boolean formatted = false;
@@ -30,12 +38,12 @@ public final class PasteHelper {
                 }
             }
         }
-        if (!formatted) return remaining;
+        if (!formatted) return "";
         StringBuilder prefix = new StringBuilder().append('\u00a7').append(color);
         for (int i = 0; i < flags.length(); i++) {
             if ((decorations & 1 << i) != 0) prefix.append('\u00a7').append(flags.charAt(i));
         }
-        return prefix.append(remaining).toString();
+        return prefix.toString();
     }
 
     public static String normalizeClipboard(String text) {
@@ -43,66 +51,34 @@ public final class PasteHelper {
     }
 
     public static PageSlice buildPage(String base, String remaining, PageFitter fitter, boolean finalBookPage) {
-        if (remaining.isEmpty()) {
-            return new PageSlice(base, "");
-        }
+        if (remaining.isEmpty()) return new PageSlice(base, "");
+
+        int maxAppend = findMaxAppend(base, remaining, fitter, false);
+        if (maxAppend <= 0) return new PageSlice(base, remaining);
+        if (maxAppend == remaining.length()) return new PageSlice(base + remaining, "");
 
         if (BookPasteConfigManager.getConfig().formatMode() == PasteFormatMode.WHOLE_PARAGRAPHS) {
-            PageSlice paragraphSlice = buildWholeParagraphPage(base, remaining, fitter, finalBookPage);
-            if (paragraphSlice != null) {
-                return paragraphSlice;
+            int paragraph = findLastBoundary(remaining, "\n\n", maxAppend, 0.0D);
+            if (paragraph > 0) {
+                String addition = trimRight(remaining.substring(0, paragraph));
+                if (!addition.isEmpty()) return new PageSlice(base + addition, remaining.substring(paragraph + 2));
             }
-        }
-
-        int maxAppend = findMaxAppend(base, remaining, fitter);
-        if (maxAppend <= 0) {
-            return new PageSlice(base, remaining);
+            if (!base.isEmpty() || fitter.reservesTail()) return new PageSlice(base, remaining);
         }
 
         int preferredCut = chooseCutIndex(remaining, maxAppend, finalBookPage);
+        if (preferredCut < maxAppend) preferredCut = CursorPaste.graphemeBoundary(remaining, preferredCut);
         String addition = trimRight(remaining.substring(0, preferredCut));
         if (addition.isEmpty()) {
-            addition = remaining.substring(0, maxAppend);
-            preferredCut = maxAppend;
+            return new PageSlice(base + remaining.substring(0, maxAppend), remaining.substring(maxAppend));
         }
 
-        return new PageSlice(base + addition, trimLeft(remaining.substring(preferredCut)));
-    }
-
-    private static PageSlice buildWholeParagraphPage(String base, String remaining, PageFitter fitter, boolean finalBookPage) {
-        int maxAppend = findMaxAppend(base, remaining, fitter);
-        if (maxAppend <= 0) {
-            return new PageSlice(base, remaining);
+        int next = skipSignWhitespace(remaining, addition.length());
+        if (next < remaining.length() && remaining.charAt(next) == '\n') {
+            next++;
+            if (next < remaining.length() && remaining.charAt(next) == '\n') next++;
         }
-
-        if (maxAppend >= remaining.length()) {
-            return new PageSlice(base + trimRight(remaining), "");
-        }
-
-        int paragraphCut = findLastBoundary(remaining, "\n\n", maxAppend, 0.0D);
-        if (paragraphCut > 0) {
-            String addition = trimRight(remaining.substring(0, paragraphCut));
-            if (!addition.isEmpty()) {
-                return new PageSlice(base + addition, trimLeft(remaining.substring(paragraphCut)));
-            }
-        }
-
-        if (!base.isEmpty()) {
-            return new PageSlice(base, remaining);
-        }
-
-        return buildSmartPage(base, remaining, fitter, finalBookPage, maxAppend);
-    }
-
-    private static PageSlice buildSmartPage(String base, String remaining, PageFitter fitter, boolean finalBookPage, int maxAppend) {
-        int preferredCut = chooseCutIndex(remaining, maxAppend, finalBookPage);
-        String addition = trimRight(remaining.substring(0, preferredCut));
-        if (addition.isEmpty()) {
-            addition = remaining.substring(0, maxAppend);
-            preferredCut = maxAppend;
-        }
-
-        return new PageSlice(base + addition, trimLeft(remaining.substring(preferredCut)));
+        return new PageSlice(base + addition, remaining.substring(next));
     }
 
     public static Component createStatusMessage(int pagesUsed, String remaining, PageFitter fitter) {
@@ -112,13 +88,19 @@ public final class PasteHelper {
                     translateCountWord("page", pagesUsed, languageCode)));
         }
 
-        int booksNeeded = Math.max(1, estimateBooksNeeded(remaining, fitter));
+        int booksNeeded = remaining.length() > BOOK_HINT_CHAR_LIMIT ? 0
+                : estimateBooksNeeded(remaining, fitter, BOOK_HINT_PAGE_LIMIT);
+        if (booksNeeded == 0) {
+            if (pagesUsed == 0) return Component.literal(I18n.get("text.bookpaste.no_fit"));
+            return Component.literal(I18n.get("text.bookpaste.remaining",
+                    remaining.codePointCount(0, remaining.length())));
+        }
         if (pagesUsed == 0) {
             return Component.literal(I18n.get("text.bookpaste.nospace", booksNeeded,
                     translateCountWord("book", booksNeeded, languageCode)));
         }
 
-        return Component.literal(I18n.get("text.bookpaste.partial", remaining.length(), booksNeeded,
+        return Component.literal(I18n.get("text.bookpaste.partial", remaining.codePointCount(0, remaining.length()), booksNeeded,
                 translateCountWord("book", booksNeeded, languageCode)));
     }
 
@@ -130,7 +112,13 @@ public final class PasteHelper {
                     translateCountWord("line", shownLines, getLanguageCode())));
         }
 
-        int signsNeeded = estimateSignsNeeded(remaining, fitter);
+        int signsNeeded = remaining.length() > SIGN_HINT_CHAR_LIMIT ? 0
+                : estimateSignsNeeded(remaining, fitter, SIGN_HINT_LINE_LIMIT);
+        if (signsNeeded == 0) {
+            if (linesUsed <= 0) return Component.literal(I18n.get("text.bookpaste.no_fit"));
+            return Component.literal(I18n.get("text.bookpaste.sign.remaining",
+                    remaining.codePointCount(0, remaining.length())));
+        }
         if (linesUsed <= 0) {
             return Component.literal(I18n.get("text.bookpaste.sign.nospace",
                     signsNeeded,
@@ -138,23 +126,28 @@ public final class PasteHelper {
         }
 
         return Component.literal(I18n.get("text.bookpaste.sign.partial",
-                remaining.length(),
+                remaining.codePointCount(0, remaining.length()),
                 signsNeeded,
                 translateCountWord("sign", signsNeeded, getLanguageCode())));
     }
 
     public static int estimateSignsNeeded(String remaining, PageFitter fitter) {
+        return estimateSignsNeeded(remaining, fitter, Integer.MAX_VALUE);
+    }
+
+    private static int estimateSignsNeeded(String remaining, PageFitter fitter, int lineBudget) {
         if (remaining == null || remaining.isEmpty()) {
             return 0;
         }
 
         String text = normalizeClipboard(remaining);
-        int start = skipSignWhitespace(text, 0);
+        int start = 0;
         int usedLines = 0;
 
         while (start < text.length()) {
+            if (usedLines >= lineBudget) return 0;
             SignLineSlice slice = fitSignLine("", text, start, fitter, usedLines % 4 == 3);
-            if (slice.nextIndex == start) {
+            if (slice.nextIndex <= start) {
                 return (int) ((usedLines + 3L) / 4) + 1;
             }
             start = slice.nextIndex;
@@ -164,56 +157,53 @@ public final class PasteHelper {
         return Math.max(1, (int) ((usedLines + 3L) / 4));
     }
 
+    static final int MAX_SIGN_LENGTH = 384;
+
     public static PageSlice buildSignLine(String base, String remaining, PageFitter fitter, boolean finalSignLine) {
         String safeBase = base == null ? "" : base;
         String text = remaining == null ? "" : remaining;
-        int start = skipSignWhitespace(text, 0);
-        SignLineSlice slice = fitSignLine(safeBase, text, start, fitter, finalSignLine);
-        return new PageSlice(slice.line, text.substring(slice.nextIndex));
+        SignLineSlice slice = fitSignLine(safeBase, text, 0, fitter, finalSignLine);
+        return new PageSlice(slice.line, text.substring(slice.nextIndex), slice.hardBreak,
+                !slice.hardBreak && slice.nextIndex == text.length() && slice.nextIndex > MAX_SIGN_LENGTH);
     }
 
     private static SignLineSlice fitSignLine(String base, String text, int start, PageFitter fitter, boolean finalSignLine) {
-        if (start == text.length()) {
-            return new SignLineSlice(base, start);
-        }
+        if (start == text.length()) return new SignLineSlice(base, start, false);
+        if (text.charAt(start) == '\n') return new SignLineSlice(base, start + 1, true);
 
-        int capacity = Math.max(0, BookPasteBookLimits.MAX_PAGE_LENGTH - base.length());
-        int scanEnd = start + Math.min(text.length() - start, capacity + 1);
+        int capacity = Math.max(0, MAX_SIGN_LENGTH - base.length());
+        int scanEnd = start + Math.min(text.length() - start, capacity + 2);
+        if (scanEnd < text.length() && Character.isSurrogatePair(text.charAt(scanEnd - 1), text.charAt(scanEnd))) scanEnd++;
         int end = start;
-        while (end < scanEnd && text.charAt(end) != '\n') {
-            end++;
-        }
-        boolean hardBreak = end < scanEnd;
-        if (end == start) {
-            return new SignLineSlice(base, skipSignWhitespace(text, start + 1));
-        }
+        while (end < scanEnd && text.charAt(end) != '\n') end++;
 
         String segment = text.substring(start, end);
-        int maxAppend = findMaxAppend(base, segment, fitter);
-        if (maxAppend <= 0) {
-            return new SignLineSlice(base, start);
-        }
+        int maxAppend = findMaxAppend(base, segment, fitter, true);
+        if (maxAppend <= 0) return new SignLineSlice(base, start, false);
 
-        int cut = maxAppend >= segment.length()
-                ? segment.length()
-                : chooseSignCutIndex(segment, maxAppend, finalSignLine);
-        String addition = trimRight(segment.substring(0, cut));
+        int cut = chooseSignCutIndex(segment, maxAppend, finalSignLine);
+        if (cut < maxAppend) cut = CursorPaste.graphemeBoundary(segment, cut);
+        String addition = cut == segment.length() ? segment : trimRight(segment.substring(0, cut));
         if (addition.isEmpty()) {
             cut = maxAppend;
             addition = segment.substring(0, cut);
         }
 
-        int next = start + cut + (hardBreak && cut == segment.length() ? 1 : 0);
-        return new SignLineSlice(base + addition, skipSignWhitespace(text, next));
+        int next = start + cut;
+        if (cut < segment.length()) next = skipSignWhitespace(text, next);
+        boolean hardBreak = next < text.length() && text.charAt(next) == '\n';
+        return new SignLineSlice(base + addition, hardBreak ? next + 1 : next, hardBreak);
     }
 
     private static final class SignLineSlice {
         private final String line;
         private final int nextIndex;
+        private final boolean hardBreak;
 
-        private SignLineSlice(String line, int nextIndex) {
+        private SignLineSlice(String line, int nextIndex, boolean hardBreak) {
             this.line = line;
             this.nextIndex = nextIndex;
+            this.hardBreak = hardBreak;
         }
     }
 
@@ -245,56 +235,101 @@ public final class PasteHelper {
         return maxAppend;
     }
     public static int estimateBooksNeeded(String remaining, PageFitter fitter) {
-        String left = normalizeClipboard(remaining);
-        if (left.isEmpty()) {
-            return 0;
-        }
-
-        int usedPages = 0;
-        int pageInBook = 0;
-        int pageLimit = BookPasteBookLimits.pageLimit();
-
-        while (!left.isEmpty()) {
-            PageSlice slice = buildPage("", left, fitter, pageInBook == pageLimit - 1);
-            if (slice.pageText().isEmpty() && slice.remainingText().equals(left)) {
-                return 1;
-            }
-
-            left = slice.remainingText();
-            usedPages++;
-            pageInBook = (pageInBook + 1) % pageLimit;
-        }
-
-        return Math.max(1, (usedPages - 1) / pageLimit + 1);
+        return estimateBooksNeeded(remaining, fitter, Integer.MAX_VALUE);
     }
 
-    private static int findMaxAppend(String base, String remaining, PageFitter fitter) {
-        int low = 0;
-        int high = Math.min(remaining.length(), Math.max(0, BookPasteBookLimits.MAX_PAGE_LENGTH - base.length()));
+    private static int estimateBooksNeeded(String remaining, PageFitter fitter, int pageBudget) {
+        if (remaining == null || remaining.isEmpty()) return 0;
+        String text = normalizeClipboard(remaining);
+        int start = 0;
+        int usedPages = 0;
+        int pageLimit = BookPasteBookLimits.pageLimit();
 
+        while (start < text.length()) {
+            if (usedPages >= pageBudget) return 0;
+            String window = text.substring(start, CursorPaste.windowEnd(text, start));
+            PageSlice slice = buildPage("", window, fitter, usedPages % pageLimit == pageLimit - 1);
+            int consumed = window.length() - slice.remainingText().length();
+            if (consumed <= 0) return 1;
+            start += consumed;
+            usedPages++;
+        }
+
+        return (usedPages - 1) / pageLimit + 1;
+    }
+
+    public static PageFitter withPageLengthHint(String input, PageFitter fitter) {
+        if (input.length() <= 2 * BookPasteBookLimits.MAX_PAGE_LENGTH || fitter.reservesTail()
+                || input.indexOf('\n') >= 0 || input.indexOf('\r') >= 0 || input.indexOf('\u00a7') >= 0) {
+            return fitter;
+        }
+        return new PageMeasure(fitter);
+    }
+
+    private static final class PageMeasure implements PageFitter {
+        private final PageFitter delegate;
+        private int lastLength;
+        private boolean stable;
+
+        private PageMeasure(PageFitter delegate) {
+            this.delegate = delegate;
+        }
+
+        public boolean fits(String candidate) {
+            return delegate.fits(candidate);
+        }
+    }
+
+    private static int findMaxAppend(String base, String remaining, PageFitter fitter, boolean sign) {
+        int low = 0;
+        int limit = sign ? MAX_SIGN_LENGTH : BookPasteBookLimits.MAX_PAGE_LENGTH;
+        int high = Math.min(remaining.length(), Math.max(0, limit - base.length()));
+
+        PageMeasure measure = !sign && base.isEmpty() && fitter instanceof PageMeasure ? (PageMeasure) fitter : null;
+        if (measure != null && measure.stable && measure.lastLength < high) {
+            int guess = measure.lastLength;
+            if (!fitsPrefix(base, remaining, guess, fitter)) high = guess - 1;
+            else if (!fitsPrefix(base, remaining, guess + 1, fitter)) low = high = guess;
+            else low = guess + 1;
+
+            if (high - low > 16) {
+                int near = low == 0 ? high - 15 : low + 16;
+                if (fitsPrefix(base, remaining, near, fitter)) low = near;
+                else high = near - 1;
+            }
+        }
+
+        if (sign) {
+            for (int probe = 16; probe < high; probe *= 2) {
+                if (!fitsPrefix(base, remaining, probe, fitter)) {
+                    high = probe - 1;
+                    break;
+                }
+                low = probe;
+            }
+        }
         while (low < high) {
             int mid = (low + high + 1) / 2;
-            String candidate = base + remaining.substring(0, mid);
-            if (fitter.fits(candidate)) {
-                low = mid;
-            } else {
-                high = mid - 1;
-            }
+            if (fitsPrefix(base, remaining, mid, fitter)) low = mid;
+            else high = mid - 1;
         }
 
+        if (measure != null) {
+            measure.stable = low > 0 && measure.lastLength > 0 && Math.abs(measure.lastLength - low) <= 16;
+            measure.lastLength = low;
+        }
         if (low > 0 && low < remaining.length()) {
-            if (Character.isHighSurrogate(remaining.charAt(low - 1)) && Character.isLowSurrogate(remaining.charAt(low))) {
-                low--;
-            }
+            low = CursorPaste.graphemeBoundary(remaining, low);
             int markerStart = low;
-            while (markerStart > 0 && remaining.charAt(markerStart - 1) == '\u00a7') {
-                markerStart--;
-            }
-            if ((low - markerStart) % 2 != 0) {
-                low--;
-            }
+            while (markerStart > 0 && remaining.charAt(markerStart - 1) == '\u00a7') markerStart--;
+            if ((low - markerStart) % 2 != 0) low = CursorPaste.graphemeBoundary(remaining, low - 1);
         }
         return low;
+    }
+
+    private static boolean fitsPrefix(String base, String input, int end, PageFitter fitter) {
+        if (end < input.length() && Character.isSurrogatePair(input.charAt(end - 1), input.charAt(end))) end--;
+        return fitter.fits(base + input.substring(0, end));
     }
 
     private static int chooseCutIndex(String remaining, int maxAppend, boolean finalBookPage) {
@@ -378,7 +413,7 @@ public final class PasteHelper {
 
     private static int findLastBoundary(String text, String token, int maxIndex, double minFillRatio) {
         int minIndex = Math.max(1, (int)Math.floor(maxIndex * minFillRatio));
-        int boundary = text.lastIndexOf(token, Math.min(maxIndex - 1, text.length() - 1));
+        int boundary = text.lastIndexOf(token, Math.min(maxIndex, text.length() - 1));
         return boundary >= minIndex ? boundary : -1;
     }
 
@@ -410,19 +445,12 @@ public final class PasteHelper {
         return -1;
     }
 
-    private static int skipSignWhitespace(String text, int index) {
+    static int skipSignWhitespace(String text, int index) {
+        int start = index;
         while (index < text.length() && text.charAt(index) != '\n' && Character.isWhitespace(text.charAt(index))) {
             index++;
         }
-        return index;
-    }
-
-    private static String trimLeft(String text) {
-        int index = 0;
-        while (index < text.length() && Character.isWhitespace(text.charAt(index))) {
-            index++;
-        }
-        return text.substring(index);
+        return index == start ? index : Math.max(start, CursorPaste.graphemeBoundary(text, index));
     }
 
     private static String trimRight(String text) {
@@ -487,15 +515,31 @@ public final class PasteHelper {
     @FunctionalInterface
     public interface PageFitter {
         boolean fits(String candidate);
+
+        default boolean reservesTail() {
+            return false;
+        }
     }
 
     public static final class PageSlice {
         private final String pageText;
         private final String remainingText;
+        private final boolean hardBreak;
+        final boolean endsInSignSeparator;
 
         public PageSlice(String pageText, String remainingText) {
+            this(pageText, remainingText, false, false);
+        }
+
+        private PageSlice(String pageText, String remainingText, boolean hardBreak, boolean endsInSignSeparator) {
             this.pageText = pageText;
             this.remainingText = remainingText;
+            this.hardBreak = hardBreak;
+            this.endsInSignSeparator = endsInSignSeparator;
+        }
+
+        boolean hardBreak() {
+            return this.hardBreak;
         }
 
         public String pageText() {

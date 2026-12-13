@@ -11,10 +11,10 @@ public final class BookPageCount {
         //? if >=1.20.5 {
         return packet.pages().size();
         //?}
-        //? if >=1.17 && <1.20.5 {
+        //? if >=1.17.1 && <1.20.5 {
         /*return packet.getPages().size();*/
         //?}
-        //? if <1.17 {
+        //? if <1.17.1 {
         /*//? if >=1.16.5 {
 net.minecraft.nbt.NbtCompound tag = packet.getBook().getTag();
 //?} else {

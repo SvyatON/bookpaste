@@ -25,6 +25,10 @@ public final class BookPaste {
         return !FMLEnvironment.dist.isClient();
     }
 
+    static boolean supportsLectern(Object connection) {
+        return ServerBookCapabilities.supportsLectern(connection);
+    }
+
     static boolean isModLoaded(String modId) {
         return ModList.get().isLoaded(modId);
     }
@@ -39,7 +43,12 @@ public final class BookPaste {
     }
 
     public static void refreshLimits(net.minecraft.server.MinecraftServer server) {
-        if (server != null) server.execute(() -> server.getPlayerList().getPlayers().forEach(BookPaste::advertise));
+        if (server == null) return;
+        int limit = ServerBookSettings.pageLimit();
+        server.execute(() -> {
+            BookLimitNotice.limitApplied(server, limit);
+            server.getPlayerList().getPlayers().forEach(BookPaste::advertise);
+        });
     }
 
     public static boolean canReceive(ServerPlayer player) {
@@ -47,6 +56,11 @@ public final class BookPaste {
     }
 
     private static void advertise(ServerPlayer player) {
-        if (canReceive(player)) PacketDistributor.sendToPlayer(player, new BookLimitPayload(1, ServerBookSettings.pageLimit()));
+        if (!canReceive(player)) return;
+        int pages = ServerBookSettings.pageLimit();
+        PacketDistributor.sendToPlayer(player, new BookLimitPayload(BookLimitPayload.PROTOCOL, pages));
+        if (pages > 100 && ServerBookCapabilities.hasLecternCodec()) {
+            PacketDistributor.sendToPlayer(player, new BookLimitPayload(ServerBookCapabilities.SCHOLAR_LECTERN, pages));
+        }
     }
 }

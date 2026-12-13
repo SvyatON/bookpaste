@@ -3,7 +3,6 @@ package ru.svyaton.bookpaste;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.ToIntFunction;
-import java.util.function.Function;
 
 public final class BookPasteConfigLayout {
     public final int width;
@@ -19,23 +18,36 @@ public final class BookPasteConfigLayout {
     public final int footerY;
     public final List<Label> labels = new ArrayList<>();
 
-    public BookPasteConfigLayout(int screenWidth, int screenHeight, boolean remote,
-            Function<String, String> text, ToIntFunction<String> measure) {
+    interface Localize {
+        String get(String key, Object... args);
+    }
+
+    private final Localize text;
+    private final ToIntFunction<String> measure;
+    private final int fixedLabels;
+    private final int helpY;
+    private final int center;
+    private BookPageLimitInfo current;
+    private String narration = "";
+
+    BookPasteConfigLayout(int screenWidth, int screenHeight, Localize text, ToIntFunction<String> measure) {
+        this.text = text;
+        this.measure = measure;
+        this.center = screenWidth / 2;
         this.width = Math.min(360, screenWidth - 24);
         this.left = (screenWidth - this.width) / 2;
         this.halfWidth = (this.width - 8) / 2;
         this.fieldWidth = Math.min(100, this.width / 3);
         this.fieldX = this.left + this.width - this.fieldWidth;
         this.footerY = screenHeight - 28;
-        List<String> heading = wrap(text.apply("pages.heading"), this.width, measure);
-        List<String> help = wrap(text.apply("pages.help_local"), this.width, measure);
-        help.addAll(wrap(text.apply("pages.help_server"), this.width, measure));
-        List<String> mode = wrap(text.apply("mode.label"), this.width, measure);
-        List<String> key = wrap(text.apply("hotkey.label"), this.width, measure);
-        int fullHeight = (heading.size() + help.size() + mode.size() + key.size()) * 12 + 158;
+        List<String> heading = wrap(text.get("pages.heading"), this.width, measure);
+        int helpRows = Math.max(wrap(text.get("pages.help_local"), this.width, measure).size(),
+                wrap(text.get("pages.help_server"), this.width, measure).size());
+        List<String> mode = wrap(text.get("mode.label"), this.width, measure);
+        List<String> key = wrap(text.get("hotkey.label"), this.width, measure);
+        int fullHeight = (heading.size() + helpRows + mode.size() + key.size()) * 12 + 158;
         boolean compact = fullHeight > this.footerY - 40;
-        if (compact) help = wrap(text.apply(remote ? "pages.help_server" : "pages.help_local"), this.width, measure);
-        int height = compact ? (heading.size() + help.size()) * 12 + 136 : fullHeight;
+        int height = compact ? (heading.size() + helpRows) * 12 + 136 : fullHeight;
         boolean minimal = height > screenHeight - 64;
         int gap = minimal ? Math.min(6, Math.max(2, (screenHeight - 164) / 4)) : 6;
         int step = 20 + gap;
@@ -44,17 +56,14 @@ public final class BookPasteConfigLayout {
             height = 100 + gap * 4;
         }
         int y = Math.max(28, 28 + (this.footerY - 36 - height) / 2);
-        int center = screenWidth / 2;
         if (!minimal) {
-            y = add(heading, center, y, 0xFFFFFFFF) + 4;
-            y = add(help, center, y, 0xFFA0A0A0) + 8;
+            this.helpY = add(heading, center, y, 0xFFFFFFFF) + 4;
+            y = this.helpY + helpRows * 12 + 8;
+        } else {
+            this.helpY = -1;
         }
         this.pagesY = y;
         this.limitY = y + step;
-        List<String> limit = wrap(text.apply(remote ? "max_pages.server_label" : "max_pages.label"),
-                this.width - this.fieldWidth - 12, measure);
-        add(limit, this.left + (this.width - this.fieldWidth - 12) / 2,
-                this.limitY + (20 - limit.size() * 10) / 2, 0xFFA0A0A0, 10);
         y = this.limitY + step;
         if (!compact) y = add(mode, center, y + 10, 0xFFA0A0A0) + 2;
         this.modeY = y;
@@ -62,6 +71,34 @@ public final class BookPasteConfigLayout {
         if (!compact) y = add(key, center, y + 6, 0xFFA0A0A0) + 2;
         this.keyY = y;
         this.actionsY = y + step;
+        this.fixedLabels = this.labels.size();
+    }
+
+    boolean updateLimit(BookPageLimitInfo info) {
+        if (this.labels.size() > this.fixedLabels && (info == null ? current == null : info.sameAs(current))) return false;
+        this.current = info;
+        this.labels.subList(this.fixedLabels, this.labels.size()).clear();
+        if (this.helpY >= 0) {
+            String help = text.get(info == null ? "pages.help_local" : "pages.help_server");
+            add(wrap(help, width, measure), center, helpY, 0xFFA0A0A0);
+        }
+        String label = text.get(info == null ? "max_pages.label" : "max_pages.server_label");
+        List<String> limit = wrap(label, width - fieldWidth - 12, measure);
+        add(limit, left + (width - fieldWidth - 12) / 2,
+                limitY + (20 - limit.size() * 10) / 2, 0xFFE0E0E0, 10);
+        this.narration = "";
+        if (info != null) {
+            List<String> source = info.explain(text);
+            this.narration = ". " + label + " " + info.value() + ". " + String.join(" ", source);
+            List<String> rows = new ArrayList<>();
+            for (String line : source) rows.addAll(wrap(line, width, measure));
+            add(rows, center, pagesY + (20 - rows.size() * 10) / 2, 0xFFE0E0E0, 10);
+        }
+        return true;
+    }
+
+    String narration() {
+        return this.narration;
     }
 
     private int add(List<String> lines, int x, int y, int color) {

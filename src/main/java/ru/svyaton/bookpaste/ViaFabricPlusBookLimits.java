@@ -7,15 +7,36 @@ final class ViaFabricPlusBookLimits {
     private static final String API_CLASS = "com.viaversion.viafabricplus.api.ViaFabricPlusAPI";
     private static final String PROTOCOL_CLASS = "com.viaversion.viaversion.api.protocol.version.ProtocolVersion";
     private static final int LEGACY_PAGE_LIMIT = 50;
+    private static final int LEGACY_PAGE_LENGTH = 256;
 
     private ViaFabricPlusBookLimits() {
     }
 
     static int cap(int configured) {
-        if (configured <= LEGACY_PAGE_LIMIT || !FabricLoader.getInstance().isModLoaded("viafabricplus")) {
-            return configured;
+        return configured > LEGACY_PAGE_LIMIT && legacyTarget() ? LEGACY_PAGE_LIMIT : configured;
+    }
+
+    static int pageLengthLimit() {
+        return legacyTarget() ? LEGACY_PAGE_LENGTH : BookPasteBookLimits.MAX_PAGE_LENGTH;
+    }
+
+    private static boolean legacyTarget() {
+        FabricLoader loader = FabricLoader.getInstance();
+        if (loader.isModLoaded("viafabricplus")) return Bridge.isLegacyProtocol();
+        return loader.isModLoaded("viafabric") && ViaFabricBookLimits.legacyTarget();
+    }
+
+    static BookPageLimitInfo describe(Object connection) {
+        int pages = BookPasteBookLimits.pageLimit();
+        String version = null;
+        if (pages <= LEGACY_PAGE_LIMIT && pageLengthLimit() == LEGACY_PAGE_LENGTH) {
+            if (FabricLoader.getInstance().isModLoaded("viafabricplus")) {
+                version = ViaFabricBookLimits.activeVersionName(Bridge.currentUser());
+            } else {
+                version = ViaFabricBookLimits.activeVersionName();
+            }
         }
-        return Bridge.isLegacyProtocol() ? LEGACY_PAGE_LIMIT : configured;
+        return new BookPageLimitInfo(connection, pages, version, LEGACY_PAGE_LIMIT, LEGACY_PAGE_LENGTH);
     }
 
     private static final class Bridge {
@@ -47,6 +68,22 @@ final class ViaFabricPlusBookLimits {
                         protocol.getMethod("olderThanOrEqualTo", protocol),
                         protocol.getField("v1_13_2").get(null));
             } catch (ReflectiveOperationException | LinkageError unavailable) {
+                return null;
+            }
+        }
+
+        private static Object currentUser() {
+            if (API == null) return null;
+            try {
+                Object api = API.getApi.invoke(null);
+                if (api == null) return null;
+                Class<?> type = API.getTarget.getDeclaringClass();
+                try {
+                    return type.getMethod("userConnection").invoke(api);
+                } catch (NoSuchMethodException absent) {
+                    return type.getMethod("getUserConnection").invoke(api);
+                }
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
                 return null;
             }
         }

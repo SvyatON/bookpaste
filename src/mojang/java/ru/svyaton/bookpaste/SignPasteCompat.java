@@ -21,7 +21,8 @@ public final class SignPasteCompat {
         int anchor = selection.bookpaste$anchor();
         int end = startRow + 1;
         while (end < messages.length && (messages[end] == null || messages[end].isEmpty())) end++;
-        PasteHelper.PageFitter fitter = text -> text.indexOf('\n') < 0 && client.font.width(text) <= lineWidth;
+        PasteHelper.PageFitter fitter = text -> text.length() <= PasteHelper.MAX_SIGN_LENGTH
+                && text.indexOf('\n') < 0 && client.font.width(text) <= lineWidth;
         String original = messages[startRow] == null ? "" : messages[startRow];
         CursorPaste.Result result = CursorPaste.insert(original, cursor, anchor, PasteHelper.normalizeClipboard(clipboard),
                 end - startRow, fitter, PasteHelper::buildSignLine);
@@ -34,7 +35,7 @@ public final class SignPasteCompat {
             setCurrentRow.accept(startRow + result.cursorPart);
             selection.bookpaste$setSelection(result.offset, result.offset);
             String[] afterRows = messages.clone();
-            PasteUndo.completePaste(screen, clipboard, remaining,
+            boolean updated = PasteUndo.completePaste(screen, clipboard, remaining,
                     client.keyboardHandler::getClipboard, client.keyboardHandler::setClipboard, () -> {
                         if (!Arrays.equals(afterRows, messages)) return false;
                         for (int row = 0; row < beforeRows.length; row++) {
@@ -47,11 +48,11 @@ public final class SignPasteCompat {
                         selection.bookpaste$setSelection(cursor, anchor);
                         return true;
                     });
+            if (!updated) return true;
         }
 
         if (client.player != null) {
-            BookPasteMessages.show(client, PasteHelper.createSignStatusMessage(result.used, remaining,
-                    candidate -> client.font.width(candidate) <= lineWidth));
+            BookPasteMessages.show(client, PasteHelper.createSignStatusMessage(result.used, remaining, fitter));
         }
         return true;
     }

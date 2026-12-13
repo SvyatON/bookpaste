@@ -23,6 +23,7 @@ import ru.svyaton.bookpaste.BookPasteMessages;
 import ru.svyaton.bookpaste.BookPasteScreenHandler;
 import ru.svyaton.bookpaste.PasteHelper;
 import ru.svyaton.bookpaste.PasteUndo;
+import ru.svyaton.bookpaste.BookPagePolicy;
 import ru.svyaton.bookpaste.EditorSelection;
 import ru.svyaton.bookpaste.CursorPaste;
 import ru.svyaton.bookpaste.BookPasteBookLimits;
@@ -71,7 +72,7 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
     }
 
     @Shadow
-    private void saveChanges(boolean sign) {
+    private void clearDisplayCache() {
     }
 
     @Inject(method = "keyPressed(III)Z", at = @At("HEAD"), cancellable = true)
@@ -84,7 +85,7 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
 
     @Override
     public boolean bookpaste$handleLargePaste() {
-        if (!BookPasteMessages.checkBookPageLimit(this.pages.size())) {
+        if (!BookPasteMessages.checkBookPageLimit(Math.max(this.currentPage + 1, BookPagePolicy.effectiveCount(this.pages)))) {
             return true;
         }
         if (ru.svyaton.bookpaste.ScribbleCompat.handlePaste()) return true;
@@ -97,6 +98,7 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
         }
 
         PasteResult result = bookpaste$fillBook(clipboard, client.keyboardHandler::getClipboard, client.keyboardHandler::setClipboard);
+        if (!result.clipboardUpdated()) return true;
         if (!result.handled()) {
             return false;
         }
@@ -115,37 +117,31 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
         List<String> before = bookpaste$snapshotPages();
         List<String> workingPages = new ArrayList<>(before);
         int beforePage = this.currentPage;
+        int cap = BookPasteBookLimits.pageLimit();
         EditorSelection selection = bookpaste$selection();
         int caret = selection.bookpaste$cursor();
         int anchor = selection.bookpaste$anchor();
-        int emptyAfter = CursorPaste.emptyPagesAfter(workingPages, beforePage);
-        int slots = BookPasteBookLimits.pageLimit() - (workingPages.size() - 1 - emptyAfter);
-        CursorPaste.Result result = CursorPaste.insert(workingPages.get(beforePage), caret, anchor, PasteHelper.normalizeClipboard(clipboard),
-                slots, this::bookpaste$fitsOnPage, PasteHelper::buildPage);
+        CursorPaste.Result result = CursorPaste.insertBook(workingPages, beforePage, caret, anchor,
+                PasteHelper.normalizeClipboard(clipboard), cap, PasteHelper.withPageLengthHint(clipboard, this::bookpaste$fitsOnPage));
         if (result.used == 0) return new PasteResult(true, clipboard, 0);
 
-        CursorPaste.replacePage(workingPages, beforePage, emptyAfter, result.parts);
         if (!before.equals(workingPages)) {
-            bookpaste$applyCursorPaste(workingPages, beforePage + result.cursorPart);
+            bookpaste$setPagesAndCurrentPage(workingPages, beforePage + result.cursorPart);
         }
         bookpaste$selection().bookpaste$setSelection(result.offset, result.offset);
+        this.clearDisplayCache();
         List<String> after = bookpaste$snapshotPages();
-        PasteUndo.completePaste(this, clipboard, result.remaining, readClipboard, writeClipboard, () -> {
-            if (bookpaste$isSigning() || before.size() > BookPasteBookLimits.pageLimit()
-                    || !after.equals(bookpaste$snapshotPages())) return false;
-            if (this.currentPage != beforePage || !after.equals(before)) bookpaste$applyCursorPaste(before, beforePage);
+        boolean updated = PasteUndo.completePaste(this, clipboard, result.remaining, readClipboard, writeClipboard, () -> {
+            if (bookpaste$isSigning() || !BookPagePolicy.fits(before, BookPasteBookLimits.pageLimit())
+                    || !PasteUndo.samePages(after, bookpaste$snapshotPages())) return false;
+            if (this.currentPage != beforePage || !after.equals(before) || this.pages.size() != before.size()) {
+                bookpaste$setPagesAndCurrentPage(before, beforePage);
+            }
             bookpaste$selection().bookpaste$setSelection(caret, anchor);
+            this.clearDisplayCache();
             return true;
         });
-        return new PasteResult(true, result.remaining, result.used);
-    }
-
-    @Unique
-    private void bookpaste$applyCursorPaste(List<String> pages, int targetPage) {
-        bookpaste$setPagesAndCurrentPage(pages, targetPage);
-        if (this.pages.size() < pages.size()) {
-            this.pages.addAll(pages.subList(this.pages.size(), pages.size()));
-        }
+        return new PasteResult(true, result.remaining, result.used, updated);
     }
 
     @Override
@@ -173,9 +169,17 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
             return true;
         }
 
+        int newline = candidate.indexOf('\n');
+        if (newline >= 0 && candidate.indexOf('\u00a7') < 0) {
+            int lineBreaks = 0;
+            while (newline >= 0) {
+                if (++lineBreaks > BOOKPASTE_PAGE_HEIGHT / 9) return false;
+                newline = candidate.indexOf('\n', newline + 1);
+            }
+        }
+
         Minecraft client = Minecraft.getInstance();
-        int lineCount = client.font.split(Component.literal(candidate), BOOKPASTE_PAGE_WIDTH).size();
-        return lineCount * client.font.lineHeight <= BOOKPASTE_PAGE_HEIGHT;
+        return client.font.wordWrapHeight(Component.literal(candidate), BOOKPASTE_PAGE_WIDTH) <= BOOKPASTE_PAGE_HEIGHT;
     }
 
     @Unique
@@ -210,7 +214,6 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
         this.setCurrentPageText(this.pages.get(this.currentPage));
         this.clearDisplayCacheAfterPageChange();
         this.updateButtonVisibility();
-        this.saveChanges(false);
     }
 
     @Override
@@ -223,11 +226,21 @@ abstract class BookEditScreenModernMixin implements BookPasteScreenHandler, Book
         private final boolean handled;
         private final String remaining;
         private final int pagesAdded;
+        private final boolean clipboardUpdated;
 
         private PasteResult(boolean handled, String remaining, int pagesAdded) {
+            this(handled, remaining, pagesAdded, true);
+        }
+
+        private PasteResult(boolean handled, String remaining, int pagesAdded, boolean clipboardUpdated) {
+            this.clipboardUpdated = clipboardUpdated;
             this.handled = handled;
             this.remaining = remaining;
             this.pagesAdded = pagesAdded;
+        }
+
+        public boolean clipboardUpdated() {
+            return this.clipboardUpdated;
         }
 
         public boolean handled() {

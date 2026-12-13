@@ -8,8 +8,9 @@ public final class BookPasteInputUtil {
     }
 
     public static boolean isPasteShortcut(int key, int modifiers) {
-        int pasteModifiers = GLFW.GLFW_MOD_CONTROL | (Minecraft.ON_OSX ? GLFW.GLFW_MOD_SUPER : 0);
-        return (key == GLFW.GLFW_KEY_V && (modifiers & pasteModifiers) != 0)
-                || (key == GLFW.GLFW_KEY_INSERT && (modifiers & GLFW.GLFW_MOD_SHIFT) != 0);
+        int primary = Minecraft.ON_OSX ? GLFW.GLFW_MOD_SUPER : GLFW.GLFW_MOD_CONTROL;
+        int keys = modifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER | GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_ALT);
+        return (key == GLFW.GLFW_KEY_V && (keys & ~GLFW.GLFW_MOD_SHIFT) == primary)
+                || (key == GLFW.GLFW_KEY_INSERT && keys == GLFW.GLFW_MOD_SHIFT);
     }
 }

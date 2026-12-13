@@ -19,6 +19,7 @@ public final class BookPasteConfigManager {
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("bookpaste.json");
     private static final Path LEGACY_SERVER_PATH = FabricLoader.getInstance().getConfigDir().resolve("bookpaste-server.json");
     private static volatile BookPasteConfig config = new BookPasteConfig();
+    private static boolean unreadableConfig;
 
     private BookPasteConfigManager() {
     }
@@ -42,21 +43,15 @@ public final class BookPasteConfigManager {
                     || !document.getAsJsonPrimitive("customBookPages").isBoolean())) {
                 throw new IllegalArgumentException("customBookPages must be a boolean");
             }
-            JsonObject settings = document;
-            if (strict) {
-                settings = new JsonObject();
-                if (document.has("customBookPages")) settings.add("customBookPages", document.get("customBookPages"));
-                if (document.has("formatMode")) {
-                    try {
-                        PasteFormatMode mode = GSON.fromJson(document.get("formatMode"), PasteFormatMode.class);
-                        if (mode != null) settings.addProperty("formatMode", mode.name());
-                    } catch (RuntimeException ignored) {
-                    }
-                }
+            BookPasteConfig loaded = new BookPasteConfig();
+            if (document.has("customBookPages")) {
+                loaded.setCustomBookPages(document.get("customBookPages").getAsBoolean());
             }
-            BookPasteConfig loaded = GSON.fromJson(settings, BookPasteConfig.class);
-            if (loaded == null || loaded.formatMode() == null) {
-                throw new IllegalArgumentException("Invalid BookPaste config");
+            if (document.has("formatMode") && document.get("formatMode").isJsonPrimitive()) {
+                String name = document.get("formatMode").getAsString();
+                for (PasteFormatMode mode : PasteFormatMode.values()) {
+                    if (mode.name().equals(name) || mode.id().equals(name)) loaded.setFormatMode(mode);
+                }
             }
             boolean migrate = !document.has("maxPages") && Files.exists(LEGACY_SERVER_PATH);
             JsonObject limits = migrate ? read(LEGACY_SERVER_PATH) : document;
@@ -68,7 +63,7 @@ public final class BookPasteConfigManager {
                 loaded.setMaxPages(limits.get("maxPages").getAsBigDecimal().intValueExact());
             }
             boolean inferToggle = !document.has("customBookPages") && limits.has("maxPages");
-            if (inferToggle || renameToggle && net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.SERVER) {
+            if (inferToggle || renameToggle && limits.has("maxPages") && net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.SERVER) {
                 loaded.setCustomBookPages(loaded.maxPages() != 100);
             }
             if (document.has("lastCustomMaxPages")) {
@@ -79,18 +74,27 @@ public final class BookPasteConfigManager {
                     }
                     loaded.setLastCustomMaxPages(document.get("lastCustomMaxPages").getAsBigDecimal().intValueExact());
                 } catch (RuntimeException exception) {
-                    if (!strict) throw exception;
+                    if (!strict) java.util.logging.Logger.getLogger("BookPaste").log(
+                            java.util.logging.Level.WARNING, "Ignoring invalid lastCustomMaxPages", exception);
                 }
             }
             config = loaded;
+            unreadableConfig = false;
             if (!exists || migrate || legacyToggle || inferToggle) {
-                AtomicConfigFile.write(CONFIG_PATH, serialize(config));
+                try {
+                    AtomicConfigFile.write(CONFIG_PATH, serialize(loaded));
+                } catch (IOException | SecurityException writeFailure) {
+                    if (strict) throw writeFailure;
+                    java.util.logging.Logger.getLogger("BookPaste").log(java.util.logging.Level.WARNING,
+                            "BookPaste settings loaded, but the file could not be updated", writeFailure);
+                }
             }
         } catch (IOException | RuntimeException exception) {
             if (strict) {
                 throw new IllegalStateException("Cannot load " + CONFIG_PATH, exception);
             }
             config = new BookPasteConfig();
+            unreadableConfig = true;
             java.util.logging.Logger.getLogger("BookPaste").log(java.util.logging.Level.WARNING,
                     "Could not load BookPaste config; using defaults without replacing the file", exception);
         }
@@ -111,12 +115,45 @@ public final class BookPasteConfigManager {
         }
     }
 
-    public static void save() {
+    public static synchronized void save() {
+        write(config);
+    }
+
+    public static boolean saveFormatMode(PasteFormatMode formatMode) {
+        return saveSettings(formatMode, true, 0, 0);
+    }
+
+    public static synchronized boolean saveSettings(PasteFormatMode formatMode, boolean keepLocalLimit,
+            int pages, int rememberedPages) {
+        BookPasteConfig next = new BookPasteConfig();
+        next.setFormatMode(formatMode);
+        if (keepLocalLimit) {
+            next.setCustomBookPages(config.customBookPages());
+            next.setMaxPages(config.maxPages());
+            next.setLastCustomMaxPages(config.lastCustomMaxPages());
+        } else {
+            next.setCustomBookPages(pages != 100);
+            next.setMaxPages(pages);
+            next.setLastCustomMaxPages(pages == 100 ? rememberedPages : pages);
+        }
+        if (!write(next)) return false;
+        config = next;
+        return true;
+    }
+
+    private static boolean write(BookPasteConfig next) {
+        if (unreadableConfig) {
+            java.util.logging.Logger.getLogger("BookPaste").warning(
+                    "Not overwriting an unreadable BookPaste config. Correct the file and restart the game.");
+            return false;
+        }
         try {
-            AtomicConfigFile.write(CONFIG_PATH, serialize(config));
-        } catch (IOException exception) {
+            AtomicConfigFile.write(CONFIG_PATH, serialize(next));
+            return true;
+        } catch (IOException | SecurityException exception) {
             java.util.logging.Logger.getLogger("BookPaste").log(java.util.logging.Level.WARNING,
                     "Failed to save BookPaste config", exception);
+            return false;
         }
     }
 

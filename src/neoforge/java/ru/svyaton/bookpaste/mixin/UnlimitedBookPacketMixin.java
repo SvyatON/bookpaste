@@ -15,6 +15,6 @@ abstract class UnlimitedBookPacketMixin {
             target = "Lnet/minecraft/network/codec/ByteBufCodecs;list(I)Lnet/minecraft/network/codec/StreamCodec$CodecOperation;"), require = 1, allow = 1)
     private static StreamCodec.CodecOperation<ByteBuf, String, List<String>> bookpaste$packetPageLimit(
             StreamCodec.CodecOperation<ByteBuf, String, List<String>> original) {
-        return BookPacketPages.codec();
+        return BookPacketPages.vanillaEditor();
     }
 }

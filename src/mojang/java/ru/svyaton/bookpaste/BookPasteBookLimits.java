@@ -4,6 +4,10 @@ public final class BookPasteBookLimits {
     public static final int MAX_PAGE_COUNT = 100;
     public static final int MAX_PAGE_LENGTH = 1024;
 
+    public static int pageLengthLimit() {
+        return MAX_PAGE_LENGTH;
+    }
+
     public static int pageLimit() {
 
         net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();

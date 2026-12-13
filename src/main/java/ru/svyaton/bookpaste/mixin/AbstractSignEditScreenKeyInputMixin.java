@@ -47,7 +47,7 @@ public abstract class AbstractSignEditScreenKeyInputMixin {
 
     @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handlePaste(KeyEvent input, CallbackInfoReturnable<Boolean> cir) {
-        if ((PasteUndo.isShortcut(input.key(), input.modifiers()) && PasteUndo.undo(this))
+        if ((BookPasteInputUtil.isUndoShortcut(input) && PasteUndo.undo(this))
                 || (BookPasteInputUtil.isPasteShortcut(input) && SignPasteCompat.handlePaste(this, sign.getMaxTextLineWidth(), EditorSelection.of(signField::getCursorPos, signField::getSelectionPos, signField::setSelectionRange)))) {
             cir.setReturnValue(true);
         }
@@ -66,7 +66,7 @@ public abstract class AbstractSignEditScreenKeyInputMixin {
 
     @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyInput;)Z", at = @At("HEAD"), cancellable = true)
     private void bookpaste$handlePaste(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
-        if ((PasteUndo.isShortcut(input.key(), input.modifiers()) && PasteUndo.undo(this))
+        if ((BookPasteInputUtil.isUndoShortcut(input) && PasteUndo.undo(this))
                 || (BookPasteInputUtil.isPasteShortcut(input) && SignPasteCompat.handlePaste(this, blockEntity.getMaxTextWidth(), EditorSelection.of(selectionManager::getSelectionStart, selectionManager::getSelectionEnd, selectionManager::setSelection)))) {
             cir.setReturnValue(true);
         }

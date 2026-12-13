@@ -1,10 +1,12 @@
 package ru.svyaton.bookpaste;
 
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public final class ScribblePageAccess {
     private ScribblePageAccess() {
@@ -58,13 +60,63 @@ public final class ScribblePageAccess {
     }
 
     @SuppressWarnings("unchecked")
-    public static void replacePages(Object screen, List<String> text, int currentPage) throws ReflectiveOperationException {
-        Field pagesField = field(screen.getClass(), "pages");
-        List<Object> pages = (List<Object>) pagesField.get(screen);
-        Class<?> styledText = pageType(pagesField, pages);
-        Method convert = styledText.getMethod("fromFormattedString", String.class);
-        List<Object> replacement = new ArrayList<>();
-        for (String page : text) replacement.add(convert.invoke(null, page));
+    public static List<String> pagesForSave(Object screen) {
+        try {
+            return (List<String>) invoke(screen, "getPagesAsStrings", new Class<?>[]{boolean.class}, true);
+        } catch (ReflectiveOperationException | ClassCastException incompatible) {
+            return null;
+        }
+    }
+
+    public static int pageCount(Object screen) {
+        List<String> pages = pagesForSave(screen);
+        return pages == null ? 0 : pages.size();
+    }
+
+    static final class Draft {
+        private final List<?> pages;
+        private final boolean dirty;
+
+        Draft(Object screen) throws ReflectiveOperationException {
+            pages = new ArrayList<>((List<?>) field(screen.getClass(), "pages").get(screen));
+            dirty = field(screen.getClass(), "dirty").getBoolean(screen);
+        }
+
+        boolean matches(Object screen) throws ReflectiveOperationException {
+            List<?> current = (List<?>) field(screen.getClass(), "pages").get(screen);
+            if (current.size() < pages.size() || !pages.equals(current.subList(0, pages.size()))) return false;
+            for (int i = pages.size(); i < current.size(); i++) {
+                if (!formattedText(current.get(i)).isEmpty()) return false;
+            }
+            return true;
+        }
+
+        void restore(Object screen, int currentPage) throws ReflectiveOperationException {
+            updateDraft(screen, pages, currentPage, dirty);
+        }
+
+        void insert(Object screen, List<String> before, List<String> text, int start, int count, int target)
+                throws ReflectiveOperationException {
+            Class<?> type = pageType(field(screen.getClass(), "pages"), pages);
+            Method convert = type.getMethod("fromFormattedString", String.class);
+            List<Object> replacement = new ArrayList<>(text.size());
+            int shift = Math.max(0, count - 1 - CursorPaste.emptyPagesAfter(before, start));
+            for (int i = 0; i < text.size(); i++) {
+                int old = i < start ? i : i - shift;
+                if ((i < start || i >= start + count) && old >= 0 && old < pages.size()) {
+                    replacement.add(pages.get(old));
+                } else {
+                    replacement.add(convert.invoke(null, text.get(i)));
+                }
+            }
+            updateDraft(screen, replacement, target, true);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void updateDraft(Object screen, List<?> replacement, int currentPage, boolean modified)
+            throws ReflectiveOperationException {
+        List<Object> pages = (List<Object>) field(screen.getClass(), "pages").get(screen);
         List<Object> previous = new ArrayList<>(pages);
         Field current = field(screen.getClass(), "currentPage");
         Field dirty = field(screen.getClass(), "dirty");
@@ -73,10 +125,9 @@ public final class ScribblePageAccess {
         try {
             pages.clear();
             pages.addAll(replacement);
-            dirty.setBoolean(screen, true);
             invoke(screen, "showPage", new Class<?>[]{int.class, boolean.class}, currentPage, false);
             invoke(screen, "updateCurrentPages");
-            invoke(screen, "saveChanges");
+            dirty.setBoolean(screen, modified);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             pages.clear();
             pages.addAll(previous);
@@ -88,6 +139,46 @@ public final class ScribblePageAccess {
                 exception.addSuppressed(restoreFailure);
             }
             throw exception;
+        }
+    }
+
+    private static final ClassValue<Field> INSERT_BUTTON = new ClassValue<Field>() {
+        @Override protected Field computeValue(Class<?> type) {
+            for (String name : new String[]{"insertPageButton", "scribble$insertPageButton"}) {
+                try {
+                    Field button = field(type, name);
+                    if (button.getType().getName().startsWith("me.chrr.scribble.")) return button;
+                } catch (NoSuchFieldException ignored) {
+                }
+            }
+            return null;
+        }
+    };
+
+    public static BooleanConsumer onLegacyDiscard(Object editor, BooleanConsumer action, Supplier<Object> current) {
+        if (current.get() != editor || !(editor instanceof BookPasteBookEditAccess)) return action;
+        BookPasteBookEditAccess access = (BookPasteBookEditAccess) editor;
+        EditorSelection selection = access.bookpaste$selection();
+        int cursor = selection == null ? 0 : selection.bookpaste$cursor();
+        int anchor = selection == null ? 0 : selection.bookpaste$anchor();
+        return confirmed -> {
+            boolean discard = ScribbleCompat.isDiscardScreen(current.get());
+            action.accept(confirmed);
+            if (!discard) return;
+            if (confirmed && current.get() == null) {
+                PasteUndo.cancelDraft(editor);
+            } else if (!confirmed && current.get() == editor && selection != null) {
+                EditorSelection.move(access::bookpaste$selection, cursor, anchor);
+            }
+        };
+    }
+
+    public static Object legacyInsertButton(Object screen) {
+        Field button = INSERT_BUTTON.get(screen.getClass());
+        try {
+            return button == null ? null : button.get(screen);
+        } catch (IllegalAccessException incompatible) {
+            return null;
         }
     }
 

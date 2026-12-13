@@ -16,7 +16,7 @@ abstract class UnlimitedBookPacketMixin {
         int position = buffer.readerIndex();
         int count = buffer.readVarInt();
         buffer.readerIndex(position);
-        int limit = ServerBookSettings.pageLimit();
+        int limit = Math.max(100, ServerBookSettings.pageLimit());
         if (count < 0 || count > limit || count > buffer.readableBytes()) {
             throw new DecoderException("Invalid book page count: " + count);
         }

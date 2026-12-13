@@ -20,7 +20,7 @@ public final class BookPasteClient implements ClientModInitializer {
             }
             //? if >=1.21.9 {
             ScreenKeyboardEvents.allowKeyPress(screen).register((current, input) ->
-                    !(PasteUndo.isShortcut(input.key(), input.modifiers()) && PasteUndo.undo(current))
+                    !(BookPasteInputUtil.isUndoShortcut(input) && PasteUndo.undo(current))
                             && (!scribble || !BookPasteInputUtil.isPasteShortcut(input) || !ScribbleCompat.handlePaste()));
             //?} else {
             /*ScreenKeyboardEvents.allowKeyPress(screen).register((current, key, scanCode, modifiers) ->

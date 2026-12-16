@@ -120,8 +120,18 @@ public final class PasteHelper {
                 translateCountWord("book", booksNeeded, languageCode)));
     }
 
-    public static Component createSignStatusMessage(int linesUsed, String remaining, PageFitter fitter) {
-        if (remaining == null || remaining.isEmpty()) {
+    public static Component createSignStatusMessage(int linesUsed, String remaining, PageFitter fitter) {*/
+    //?}
+    //? if >=26.4 {
+    /*    return createSignStatusMessage(linesUsed, remaining, remaining, fitter);
+    }
+
+    static Component createSignStatusMessage(int linesUsed, String remaining, String fittingRemainder, PageFitter fitter) {*/
+    //?} else if >=26.1 {
+    /*    String fittingRemainder = remaining;*/
+    //?}
+    //? if >=26.1 {
+    /*    if (remaining == null || remaining.isEmpty()) {
             int shownLines = Math.max(1, linesUsed);
             return Component.literal(I18n.get("text.bookpaste.sign.done",
                     shownLines,
@@ -129,7 +139,7 @@ public final class PasteHelper {
         }
 
         int signsNeeded = remaining.length() > SIGN_HINT_CHAR_LIMIT ? 0
-                : estimateSignsNeeded(remaining, fitter, SIGN_HINT_LINE_LIMIT);
+                : estimateSignsNeeded(fittingRemainder, fitter, SIGN_HINT_LINE_LIMIT);
         if (signsNeeded == 0) {
             if (linesUsed <= 0) return Component.literal(I18n.get("text.bookpaste.no_fit"));
             return Component.literal(I18n.get("text.bookpaste.sign.remaining",

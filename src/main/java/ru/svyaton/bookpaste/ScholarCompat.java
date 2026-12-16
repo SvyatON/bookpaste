@@ -110,7 +110,11 @@ public final class ScholarCompat {
         //?}
         if (!enabled && ((Screen) screen).getFocused() == right) focus(screen, left);
         widget.active = enabled;
+        //? if >=26.4 {
+        /*widget.setVisible(enabled);*/
+        //?} else {
         widget.visible = enabled;
+        //?}
         //?}
     }
 }

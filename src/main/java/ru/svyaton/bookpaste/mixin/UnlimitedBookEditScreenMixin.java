@@ -9,6 +9,17 @@ import ru.svyaton.bookpaste.BookPasteBookLimits;
 
 @Mixin(BookEditScreen.class)
 abstract class UnlimitedBookEditScreenMixin {
+    //? if >=26.4 {
+    @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private java.util.List<String> pages;
+
+    @ModifyExpressionValue(method = "updateButtonVisibility", at = @At(value = "CONSTANT", args = "intValue=99"), require = 1, allow = 1)
+    private int bookpaste$lastEditablePage(int original) {
+        int last = BookPasteBookLimits.pageLimit() - 1;
+        if (original != BookPasteBookLimits.MAX_PAGE_COUNT - 1) last = Math.min(original, last);
+        return Math.max(last, this.pages.size() - 1);
+    }
+    //?}
+
     @ModifyExpressionValue(method = "appendPageToBook", at = @At(value = "CONSTANT", args = "intValue=100"), require = 1, allow = 1)
     private int bookpaste$editorPageLimit(int original) {
         int configured = BookPasteBookLimits.pageLimit();

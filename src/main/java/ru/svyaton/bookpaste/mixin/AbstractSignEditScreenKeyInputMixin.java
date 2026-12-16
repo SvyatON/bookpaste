@@ -2,9 +2,11 @@ package ru.svyaton.bookpaste.mixin;
 //? if >=26.1 {
 /*import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.client.gui.font.TextFieldHelper;
 import net.minecraft.client.input.KeyEvent;
 *///?}
+//? if >=26.1 && <26.4 {
+/*import net.minecraft.client.gui.font.TextFieldHelper;*/
+//?}
 //? if >=1.21.9 {
 //? if <26.1 {
 import net.minecraft.client.gui.screen.ingame.AbstractSignEditScreen;
@@ -36,7 +38,26 @@ import ru.svyaton.bookpaste.SignPasteCompat;
 import ru.svyaton.bookpaste.PasteUndo;
 import ru.svyaton.bookpaste.EditorSelection;
 
-//? if >=26.1 {
+//? if >=26.4 {
+/*@Mixin(AbstractSignEditScreen.class)
+public abstract class AbstractSignEditScreenKeyInputMixin {
+    @Shadow @Final
+    protected SignBlockEntity sign;
+
+    @Shadow @Final
+    private String[] messages;
+
+    @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
+    private void bookpaste$handlePaste(KeyEvent input, CallbackInfoReturnable<Boolean> cir) {
+        if ((BookPasteInputUtil.isUndoShortcut(input) && PasteUndo.undo(this))
+                || (BookPasteInputUtil.isPasteShortcut(input) && SignPasteCompat.handlePaste(
+                        (AbstractSignEditScreen) (Object) this, sign.getMaxTextLineWidth(), messages))) {
+            cir.setReturnValue(true);
+        }
+    }
+}*/
+//?}
+//? if >=26.1 && <26.4 {
 /*@Mixin(AbstractSignEditScreen.class)
 public abstract class AbstractSignEditScreenKeyInputMixin {
     @Shadow @Final

@@ -47,7 +47,12 @@ abstract class ScribbleLegacyPageLimitMixin {
         //?}
         if (button == null) return;
         BookPasteBookEditAccess editor = (BookPasteBookEditAccess) this;
-        button.visible = !editor.bookpaste$isSigning() && editor.bookpaste$getPages().size() < BookPasteBookLimits.pageLimit();
+        boolean visible = !editor.bookpaste$isSigning() && editor.bookpaste$getPages().size() < BookPasteBookLimits.pageLimit();
+        //? if >=26.4 {
+        /*button.setVisible(visible);*/
+        //?} else {
+        button.visible = visible;
+        //?}
     }
     //?}
 

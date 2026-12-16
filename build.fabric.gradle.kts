@@ -9,7 +9,8 @@ buildscript {
         maven("https://maven.fabricmc.net/")
     }
     dependencies {
-        classpath("net.fabricmc:fabric-loom:${property("loom_version")}")
+        val loomVersion = findProperty("loom_version.${project.name}") ?: property("loom_version")
+        classpath("net.fabricmc:fabric-loom:$loomVersion")
     }
 }
 

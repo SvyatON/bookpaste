@@ -163,6 +163,14 @@ public final class BookPasteConfigScreen extends Screen {
     }*/
     //?}
 
+    private void updatePagesButtonVisibility() {
+        //? if >=26.4 {
+        /*this.pagesButton.setVisible(!this.remoteServer);*/
+        //?} else {
+        this.pagesButton.visible = !this.remoteServer;
+        //?}
+    }
+
     @Override
     protected void init() {
         this.waitingForKey = false;
@@ -193,7 +201,7 @@ public final class BookPasteConfigScreen extends Screen {
         }).pos(buttonX, this.layout.pagesY).size(buttonWidth, 20)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(
                         Component.translatable("text.bookpaste.config.max_pages.description"))).build());
-        this.pagesButton.visible = !this.remoteServer;
+        this.updatePagesButtonVisibility();
         this.pagesButton.active = !this.remoteServer;
         this.pageLimitField = new net.minecraft.client.gui.components.EditBox(this.getFont(),
                 this.layout.fieldX, this.layout.limitY, this.layout.fieldWidth, 20,
@@ -214,7 +222,7 @@ public final class BookPasteConfigScreen extends Screen {
         if (info != null) pageLimitText = info.value();
         this.pagesButton = this.bookpaste$button(buttonX, this.layout.pagesY, buttonWidth,
                 this.getPageLimitButtonText(), button -> this.togglePageLimit());
-        this.pagesButton.visible = !this.remoteServer;
+        this.updatePagesButtonVisibility();
         this.pagesButton.active = !this.remoteServer;
         this.pageLimitField = new net.minecraft.client.gui.widget.TextFieldWidget(this.textRenderer,
                 this.layout.fieldX, this.layout.limitY, this.layout.fieldWidth, 20,
@@ -490,7 +498,7 @@ public final class BookPasteConfigScreen extends Screen {
         if (!this.layout.updateLimit(info)) return;
         this.remoteServer = info != null;
         if (!this.remoteServer) this.restoreLocalLimit();
-        this.pagesButton.visible = !this.remoteServer;
+        this.updatePagesButtonVisibility();
         this.pageLimitField.setEditable(!this.remoteServer);
         this.pageLimitField.active = !this.remoteServer;
         String value = info != null ? info.value() : Integer.toString(this.customBookPages ? this.maxPages : 100);
@@ -537,7 +545,7 @@ public final class BookPasteConfigScreen extends Screen {
         if (!this.layout.updateLimit(info)) return;
         this.remoteServer = info != null;
         if (!this.remoteServer) this.restoreLocalLimit();
-        this.pagesButton.visible = !this.remoteServer;
+        this.updatePagesButtonVisibility();
         this.pageLimitField.setEditable(!this.remoteServer);
         this.pageLimitField.active = !this.remoteServer;
         String value = info != null ? info.value() : Integer.toString(this.customBookPages ? this.maxPages : 100);
@@ -574,12 +582,23 @@ public final class BookPasteConfigScreen extends Screen {
     }
 //?}
     //? if >=26.1 {
-    /*@Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    /*private void extractLabels(GuiGraphicsExtractor extractor) {
         extractor.centeredText(this.getFont(), this.getTitle(), this.width / 2, 8, 0xFFFFFFFF);
         for (BookPasteConfigLayout.Label label : this.layout.labels) {
             extractor.centeredText(this.getFont(), Component.literal(label.text), label.x, label.y, label.color);
         }
+    }*/
+    //?}
+    //? if >=26.4 {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor extractor) {
+        this.extractLabels(extractor);
+        super.extractRenderState(extractor);
+    }*/
+    //?} else if >=26.1 {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+        this.extractLabels(extractor);
         super.extractRenderState(extractor, mouseX, mouseY, delta);
     }*/
     //?} else if >=1.20 {
@@ -792,7 +811,9 @@ private Text getPageLimitButtonText() {
             return true;
         }
 
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*this.pendingKey = InputConstants.Type.KEYBOARD.getOrCreate(keyCode);*/
+        //?} else if >=26.1 {
         /*this.pendingKey = InputConstants.getKey(new KeyEvent(keyCode, 0, 0));*/
         //?}
         //? if <26.1 {

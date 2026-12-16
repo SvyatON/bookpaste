@@ -43,6 +43,23 @@ abstract class ScholarLecternPacketLimitMixin {
         }
     }
 
+    //? if >=26.4 {
+    @Inject(method = "updateBookContents(Lnet/minecraft/server/level/ServerPlayer;Ljava/util/List;Lnet/minecraft/world/level/block/entity/LecternBlockEntity;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;set(Lnet/minecraft/core/component/DataComponentType;Ljava/lang/Object;)Ljava/lang/Object;", shift = At.Shift.AFTER),
+            require = 0, allow = 1)
+    private void bookpaste$markLecternChanged(ServerPlayer player, List<?> pages,
+                                             net.minecraft.world.level.block.entity.LecternBlockEntity lectern,
+                                             org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (lectern.getLevel() instanceof net.minecraft.server.level.ServerLevel level) {
+            level.getServer().execute(() -> {
+                if (!lectern.isRemoved() && lectern.getLevel() == level) {
+                    level.blockEntityChanged(lectern.getBlockPos());
+                }
+            });
+        }
+    }
+    //?}
+
     @ModifyArg(method = "handle", at = @At(value = "INVOKE",
             target = "Ljava/util/stream/Stream;limit(J)Ljava/util/stream/Stream;"), index = 0, require = 1, allow = 1)
     private long bookpaste$filterLecternLimit(long original) {

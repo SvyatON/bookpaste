@@ -27,7 +27,7 @@ Open a **Book and Quill** or a **sign**, place the cursor and press <kbd>Ctrl</k
 
 | Loader | Minecraft versions for BookPaste 2.4 | Settings |
 | --- | --- | --- |
-| Fabric | 1.16–1.21.11 and 26.1–26.3 | [Mod Menu](https://modrinth.com/mod/modmenu) or `/bookpaste` in chat (when supported) |
+| Fabric | 1.16–1.21.11 and 26.1–26.4 | [Mod Menu](https://modrinth.com/mod/modmenu) or `/bookpaste` in chat (when supported) |
 | Forge | 1.20–1.20.1 | Mods screen |
 | NeoForge | 1.21–1.21.1 | Mods screen |
 
@@ -105,9 +105,9 @@ Set `JAVA_HOME` to **JDK 25**. Install **JDK 17** for Forge and **JDK 21** for N
 | Windows PowerShell | `.\gradlew.bat buildAll` |
 | Linux / macOS | `sh ./gradlew buildAll` |
 
-After `buildAll` succeeds, use **`build/release/2.4/`**. It contains 20 Fabric JARs, one Forge JAR and one NeoForge JAR, grouped by loader. Each loader folder has a separate `sources/` directory for matching source archives. Files in `build/work/` are intermediate outputs.
+After `buildAll` succeeds, use **`build/release/2.4/`**. It contains 21 Fabric JARs, one Forge JAR and one NeoForge JAR, grouped by loader. Each loader folder has a separate `sources/` directory for matching source archives. Files in `build/work/` are intermediate outputs.
 
-Replace `buildAll` with `listTargets` to list targets or `:26.3-fabric:build` to update just one target. Other files stay in place, so move unrelated files out of the release folder before rebuilding. Mod Menu is a compile-only dependency; install the version that matches your game.
+Replace `buildAll` with `listTargets` to list targets or `:26.4-fabric:build` to update just one target. Other files stay in place, so move unrelated files out of the release folder before rebuilding. Mod Menu is a compile-only dependency; install the version that matches your game.
 
 </details>
 
